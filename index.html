@@ -864,7 +864,7 @@ function groupPayModal(q){
   const title=isBen?(own[0]?benLabel(own[0]):"مستفيد"):(own[0]?own[0].name:"");
   const multiO=own.length>1;
   const gg=groupGaps(q.gkey,q.months); const lock=gg.length?' opacity-40 pointer-events-none':'';
-  const srcBtn=(v)=>'<button data-act="qpSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(q.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(v)+'</button>';
+  const srcBtn=(v)=>'<button data-act="qpSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(q.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(SRC_AR[v]||v)+'</button>';
   const rows=list.map(x=>'<div class="px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="min-w-0"><span class="block text-[12px] font-semibold text-stone-800 truncate"><bdi dir="ltr">'+esc([x.u.project,(norm(x.u.block)+norm(x.u.bldg)),x.u.apt].filter(Boolean).join(" "))+'</bdi></span>'+
       '<span class="block text-[10px] text-stone-500 truncate">'+(multiO?('باسم: '+esc(x.o.name)+' · '):'')+(x.b.lines.length?periodAr(x.b.lines[0].from,x.b.lines[x.b.lines.length-1].to):'')+(x.b.hasEstimated?' · <span class="text-orange-600">تقديري</span>':'')+'</span></span>'+
       '<b class="tnum text-[12.5px] shrink-0">'+fmt(x.amt)+'</b></div>').join("");
@@ -887,7 +887,7 @@ function groupPayModal(q){
         '<div><label class="block text-[11px] text-stone-500 mb-1">تاريخ السداد</label>'+
           '<input id="qp-date" type="date" value="'+ymdToInput(q.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/></div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">المصدر</label>'+
-          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Other")+'</div>'+
+          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+'</div>'+
           (q.source==="Other"?'<input id="qp-other" value="'+esc(q.sourceOther||"")+'" placeholder="اكتب المصدر" class="w-full mt-1.5 rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/>':"")+
         '</div>'+
       '</div>'+
@@ -982,7 +982,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-10-20 21:30";
+const BUILD="2026-10-20 22:30";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1526,20 +1526,20 @@ function viewMain(){
 
   const tile=(id,label,n,onc,offc)=>'<button data-act="statusF" data-s="'+id+'" class="rounded-xl px-1 py-1.5 text-center transition '+(m.status===id?onc:offc)+'"><div class="text-[10px] leading-none opacity-90">'+label+'</div><div class="text-lg font-extrabold tnum mt-1 leading-none">'+n+'</div></button>';
   const tile3=(id,label,o,bg)=>{ const on=m.status===id, dim=m.status!=="all"&&!on;
-    return '<button data-act="statusF" data-s="'+(on?"all":id)+'" class="rounded-xl px-1 py-1.5 text-center transition '+bg+' '+(dim?'opacity-40':'')+(on?' ring-2 ring-white':'')+'"><div class="text-[10px] leading-tight opacity-95">'+label+' · '+o.n+'</div><div class="text-[13px] font-bold tnum mt-0.5 leading-none">'+fmt(o.v)+'</div></button>'; };
-  const head='<div class="rounded-2xl bg-stone-600 text-white p-3.5 mb-3 shadow-sm">'+
+    return '<button data-act="statusF" data-s="'+(on?"all":id)+'" class="rounded-xl px-1 py-1.5 text-center transition '+bg+' '+(dim?'opacity-40':'')+(on?' ring-2 ring-stone-400':'')+'"><div class="text-[10px] leading-tight opacity-95">'+label+' · '+o.n+'</div><div class="text-[13px] font-bold tnum mt-0.5 leading-none">'+fmt(o.v)+'</div></button>'; };
+  const head='<div class="rounded-2xl bg-white border border-stone-200/80 p-3.5 mb-3">'+
     '<div class="flex items-end justify-between gap-3">'+
-      '<div class="min-w-0"><div class="text-[11px] text-stone-200">إجمالي المستحق للتحويل</div>'+
-        '<div class="text-[28px] leading-tight font-bold tnum mt-0.5">'+fmt(grand)+'<span class="text-[0.5em] font-medium opacity-60 mr-1">ج.م</span></div></div>'+
-      '<div class="text-left text-[11px] text-stone-200 leading-snug shrink-0">'+data.length+' مالك<br>'+totalPays+' دفعة</div>'+
+      '<div class="min-w-0"><div class="text-[11px] text-stone-500">إجمالي المستحق للتحويل</div>'+
+        '<div class="text-[28px] leading-tight font-bold tnum mt-0.5 text-stone-900">'+fmt(grand)+'<span class="text-[0.5em] font-medium text-stone-400 mr-1">ج.م</span></div></div>'+
+      '<div class="text-left text-[11px] text-stone-400 leading-snug shrink-0">'+data.length+' مالك<br>'+totalPays+' دفعة</div>'+
     '</div>'+
     '<div class="grid grid-cols-3 gap-1.5 mt-3">'+
-      tile3("overdue","متأخر",tSum.red,"bg-red-500")+
-      tile3("soon","خلال 30 يوم",tSum.orange,"bg-orange-500")+
-      tile3("later","بعد كده",tSum.green,"bg-emerald-600")+
+      tile3("overdue","متأخر",tSum.red,"bg-red-50 text-red-700")+
+      tile3("soon","خلال 30 يوم",tSum.orange,"bg-orange-50 text-orange-700")+
+      tile3("later","بعد كده",tSum.green,"bg-emerald-50 text-emerald-700")+
     '</div>'+
-    ((renewN||m.status!=="all")?'<div class="mt-2 flex items-center justify-between text-[10.5px] text-stone-200">'+
-      (renewN?'<button data-act="statusF" data-s="'+(m.status==="renewal"?"all":"renewal")+'" class="inline-flex items-center gap-1 '+(m.status==="renewal"?'font-bold text-white underline':'')+'">'+icon("rotate",11)+' '+renewN+' مالك عقده بيخلص خلال 45 يوم</button>':'<span></span>')+
+    ((renewN||m.status!=="all")?'<div class="mt-2 flex items-center justify-between text-[10.5px] text-stone-500">'+
+      (renewN?'<button data-act="statusF" data-s="'+(m.status==="renewal"?"all":"renewal")+'" class="inline-flex items-center gap-1 '+(m.status==="renewal"?'font-bold text-stone-800 underline':'')+'">'+icon("rotate",11)+' '+renewN+' مالك عقده بيخلص خلال 45 يوم</button>':'<span></span>')+
       (m.status!=="all"?'<button data-act="statusF" data-s="all" class="underline">عرض الكل</button>':'')+
     '</div>':'')+
   '</div>';
@@ -1718,9 +1718,13 @@ function ownerCard(g,m){
   const stU=[]; g.rows.forEach(x=>{ if(stU.indexOf(x.u)<0) stU.push(x.u); });
   const stD=stU.map(u=>settledOf(u)).filter(Boolean).sort((a,b)=>ymdToUTC(a)-ymdToUTC(b));
   const stMin=stD[0]||null, stMixed=stD.length>1 && ymdToUTC(stD[0])!==ymdToUTC(stD[stD.length-1]);
-  const settledRow='<div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-stone-100 text-[11.5px]">'+
-    '<span class="text-stone-500 truncate min-w-0">مسدد حتى <b class="text-stone-800"><bdi dir="ltr">'+(stMin?fmtDate(stMin):"—")+'</bdi></b>'+(stMixed?' <span class="text-stone-400 text-[10px]">(أقدم وحدة)</span>':'')+'</span>'+
-    '<span class="shrink-0 rounded-full border px-2 py-0.5 font-semibold '+tone.chip+'">'+dueLabel(dd)+'</span></div>';
+  // سطر 3: مسدد حتى + الحالة (كلام ملوّن من غير برواز) + نسختين: بيانات التحويل وبيانات الوحدات
+  const cpChip=(act,ck,label,extra)=>'<span data-act="'+act+'" data-key="'+esc(o.key)+'" '+(extra||'')+' role="button" class="shrink-0 inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold '+(state.copied===ck?'border-emerald-300 bg-emerald-50 text-emerald-700':'border-stone-200 text-stone-500')+'">'+icon(state.copied===ck?"check":"copy",10)+'<span class="max-[359px]:hidden">'+(state.copied===ck?' اتنسخ':' '+label)+'</span></span>';
+  const settledRow='<div class="flex items-center justify-between gap-2 mt-1.5 text-[11.5px]">'+
+    '<span class="text-stone-500 truncate min-w-0" title="'+(stMixed?'مسدد حتى — أقدم وحدة':'مسدد حتى')+'">مسدد <b class="text-stone-800"><bdi dir="ltr">'+(stMin?fmtDate(stMin):"—")+'</bdi></b>'+(stMixed?'<span class="text-stone-400">*</span>':'')+'</span>'+
+    '<span class="shrink-0 inline-flex items-center gap-1.5"><span class="font-semibold whitespace-nowrap '+tone.txt+'">'+dueLabel(dd)+'</span>'+
+      (m.collect?"":cpChip("copyTr","tr:"+o.key,"تحويل",'data-ck="'+esc(o.key)+'"')+(isE?"":cpChip("allCopy","all:"+o.key,unitsWordShort(stU.length))))+
+    '</span></div>';
   const nChecked=m.collect?g.rows.filter(x=>{const r=m.rows[x.u.code];return r&&r.checked;}).length:0;
 
   const headBar='<div role="button" tabindex="0" data-act="cardToggle" data-key="'+esc(o.key)+'" class="w-full text-right px-3.5 py-3 cursor-pointer active:bg-stone-50">'+
@@ -1735,10 +1739,9 @@ function ownerCard(g,m){
         '<span class="text-[11px] inline-flex items-center gap-1.5 truncate min-w-0">'+
           (lastPay?'<span class="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 text-[9px] font-bold" title="آخر سداد '+esc(fmtDate(lastPay.date))+' بمبلغ '+esc(fmt(lastPay.amount))+'">'+icon("check",9)+'اتسدد <bdi dir="ltr">'+fmtDate(lastPay.date).slice(0,5)+'</bdi></span><span class="text-stone-300 shrink-0">·</span>':"")+
           unitNamesHTML(g.rows)+
-          (bank?'<span class="ubs text-stone-300 shrink-0">·</span><span class="ubk text-stone-400 truncate min-w-0" style="flex-shrink:1000">'+esc(bank)+'</span>':"")+
         '</span>'+
         (nChecked?'<span class="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-1.5 py-0.5">✓ '+nChecked+'</span>':"")+
-        (m.collect?"":'<span data-act="copyTr" data-key="'+esc(o.key)+'" data-ck="'+esc(o.key)+'" role="button" class="shrink-0 inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-semibold '+(state.copied==="tr:"+o.key?'border-emerald-300 bg-emerald-50 text-emerald-700':'border-stone-200 bg-white text-stone-600')+'">'+icon(state.copied==="tr:"+o.key?"check":"copy",11)+(state.copied==="tr:"+o.key?' اتنسخ':' التحويل')+'</span>')+
+        contractEndHTML(stU)+
       '</div>'+settledRow+
     '</div>';
 
@@ -1747,22 +1750,16 @@ function ownerCard(g,m){
   const bodyHtml = openForPay ? (
       '<div class="px-3.5 pb-2 flex items-center gap-1.5 border-b border-stone-100">'+
         '<button data-act="openOwner" data-key="'+esc(o.key)+'" data-from="main" class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 border border-stone-200 rounded-lg px-2 py-1">'+icon("user",12)+' صفحة المالك</button>'+
-        '<button data-act="printOwner" data-key="'+esc(o.key)+'" class="inline-flex items-center text-[11px] font-medium text-stone-600 border border-stone-200 rounded-lg px-2 py-1" title="طباعة ورقة المالك">'+icon("printer",12)+'</button>'+
-        '<button data-act="bankToggle" data-key="'+esc(o.key)+'" class="inline-flex items-center gap-1 text-[11px] font-medium '+(m.bankOpen&&m.bankOpen.has(o.key)?"text-stone-600 border-stone-200":"text-emerald-700 border-emerald-200 bg-emerald-50")+' border rounded-lg px-2 py-1">'+icon("landmark",12)+' بيانات التحويل</button>'+
+        '<button data-act="printOwner" data-key="'+esc(o.key)+'" class="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 border border-stone-200 rounded-lg px-2 py-1" title="طباعة ورقة المالك">'+icon("printer",12)+' طباعة</button>'+
       '</div>'+
-      ((m.bankOpen&&m.bankOpen.has(o.key))?'<div class="px-3 py-2.5 bg-stone-50/70 border-b border-stone-100 space-y-1.5">'+ownerBankFields(o)+'</div>':"")+
-      ((remMonths||lastPay)?'<div class="px-3.5 py-1.5 bg-stone-50 border-b border-stone-100 text-[11px] text-stone-600">'+
-        (lastPay?'<span class="text-emerald-700 font-semibold">✓ اتسدد '+fmt(lastPay.amount)+' يوم '+fmtDate(lastPay.date)+'</span>':"")+
-        (remMonths?(lastPay?' — ':'')+'المعروض تحت <b>استحقاق تاني</b> ('+remMonths+' شهر متأخر لسه)':(lastPay?' — مفيش متأخر باقي':""))+
-      '</div>':"")+
       (stepperRow?'<div class="px-3.5">'+stepperRow+'</div>':"")+
       (m.collect?"":allUnitsBar(o.key,"كل وحدات المالك"))+
       '<div class="divide-y divide-stone-100">'+rows+'</div>'
     ) : "";
 
   const paneSel=state.pane&&!m.collect&&((state.pane.type==="owner"&&state.pane.key===o.key)||(state.pane.type==="unit"&&state.pane.owner===o.key));
-  return '<div class="ocard rounded-2xl border border-stone-200'+(paneSel?' pane-sel':'')+' bg-white overflow-hidden shadow-sm flex mb-2.5 break-inside-avoid">'+
-    '<div class="w-1 shrink-0 '+stripe+'"></div><div class="flex-1 min-w-0">'+
+  return '<div class="ocard rounded-2xl border border-stone-200/80'+(paneSel?' pane-sel':'')+' bg-white overflow-hidden flex mb-2.5 break-inside-avoid">'+
+    '<div class="w-[3px] shrink-0 '+stripe+'"></div><div class="flex-1 min-w-0">'+
     headBar+bodyHtml+'</div></div>';
 }
 // ===== لوحة التفاصيل على اللابتوب (عمودين) =====
@@ -1805,7 +1802,7 @@ function paneHTML(data,m){
   const nU=o.units.filter(u=>unitVisible(u)).length;
   const head='<div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-3">'+
     '<div class="min-w-0"><div class="font-bold text-[16px] truncate">'+esc(o.name)+'</div>'+
-      '<div class="text-[11px] text-stone-500">'+(nU===1?"وحدة واحدة":nU+" وحدة")+(stD.length?' · مسدد حتى <b class="text-stone-700"><bdi dir="ltr">'+fmtDate(stD[0])+'</bdi></b>'+(stMixed?' (أقدم وحدة)':''):'')+'</div></div>'+
+      '<div class="text-[11px] text-stone-500">'+(nU===1?"وحدة واحدة":nU+" وحدة")+(stD.length?' · مسدد حتى <b class="text-stone-700"><bdi dir="ltr">'+fmtDate(stD[0])+'</bdi></b>'+(stMixed?' (أقدم وحدة)':''):'')+(us.length?' · '+contractEndHTML(us):'')+'</div></div>'+
     '<div class="flex items-center gap-2 shrink-0"><div class="text-left"><div class="text-[10px] text-stone-400">المطلوب تحويله</div><div class="text-[20px] font-bold tnum leading-tight">'+fmt(total)+cur()+'</div></div>'+
       '<button data-act="paneClose" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 grid place-items-center" title="قفل">'+icon("x",15)+'</button></div></div>';
   const bank='<div class="p-3 grid grid-cols-2 gap-1.5 border-b border-stone-100">'+ownerBankFields(o)+'</div>';
@@ -1871,6 +1868,30 @@ function collectRow(u,ownerKey,amt,checked,months){
     (per?'<div class="mt-1.5 pr-7">'+per+'</div>':"")+
     '</div>';
 }
+// ===== تعديل دفعة متسجلة: المبلغ · التاريخ · اتدفع من · ملاحظة — والحفظ بيعيد توزيعها على الشهور =====
+function payEditModal(){
+  const e=state.payEdit; if(!e) return ""; const f=findUnit(e.code); if(!f) return "";
+  const info=[f.u.project,(norm(f.u.block)+norm(f.u.bldg)),f.u.apt].filter(Boolean).join(" ");
+  const sb=v=>'<button data-act="peSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(e.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(SRC_AR[v]||v)+'</button>';
+  const known=["CIB OSOOL","Mr. Feras","Cash"];
+  return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" data-pe-backdrop="1">'+
+    '<div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden">'+
+      '<div class="px-4 py-3 border-b border-stone-100 flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm">تعديل الدفعة</div>'+
+        '<div class="text-[11px] text-stone-500 truncate"><bdi dir="ltr">'+esc(info)+'</bdi> · '+esc(f.o.name)+'</div></div>'+
+        '<button data-act="peClose" class="w-8 h-8 shrink-0 rounded-full bg-stone-100 text-stone-500 text-lg leading-none">×</button></div>'+
+      '<div class="p-4 space-y-3">'+
+        '<div class="grid grid-cols-2 gap-2">'+
+          '<div><label class="block text-[11px] text-stone-500 mb-1">المبلغ</label><input id="pe-amt" value="'+Math.round(e.amount)+'" inputmode="numeric" dir="ltr" class="w-full rounded-xl border-2 border-stone-300 px-3 py-2 text-base font-bold tnum text-left"/></div>'+
+          '<div><label class="block text-[11px] text-stone-500 mb-1">التاريخ</label><input id="pe-date" type="date" value="'+ymdToInput(e.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-sm"/></div>'+
+        '</div>'+
+        '<div><label class="block text-[11px] text-stone-500 mb-1">اتدفع من</label><div class="flex gap-1.5">'+known.map(sb).join("")+(known.indexOf(e.source)<0&&e.source?sb(e.source):"")+'</div></div>'+
+        '<div><label class="block text-[11px] text-stone-500 mb-1">ملاحظة</label><input id="pe-note" value="'+esc(e.note||"")+'" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-sm"/></div>'+
+        '<p class="text-[10.5px] text-stone-500">لو غيّرت المبلغ أو التاريخ، الأداة بتعيد توزيع الدفعة على الشهور لوحدها.</p>'+
+        '<div class="grid grid-cols-2 gap-2"><button data-act="peSave" class="rounded-2xl bg-stone-600 text-white py-2.5 font-bold text-sm">حفظ</button><button data-act="peClose" class="rounded-2xl border border-stone-300 py-2.5 font-semibold text-sm text-stone-600">إلغاء</button></div>'+
+      '</div></div></div>';
+}
+function peSync(){ const e=state.payEdit; if(!e) return; const a=document.getElementById("pe-amt"), d=document.getElementById("pe-date"), n=document.getElementById("pe-note");
+  if(a) e.amount=parseFloat(String(a.value).replace(/[^\d.]/g,""))||0; if(d&&d.value) e.date=inputToYmd(d.value); if(n) e.note=n.value; }
 // ===== خيارات الطباعة: التقرير الكامل / الكشف الإجمالي فقط / الكشف التفصيلي فقط =====
 // كشف المستفيد المعزول مالوش كشف إجمالي، فبيتطبع على طول من غير سؤال
 function pdfChoiceNeeded(){ const r=state.report; if(!r) return false; let data; try{ data=buildReport(); }catch(e){ return false; }
@@ -1909,15 +1930,15 @@ function unitPayBlock(u,ps,m,noPay){
   let due=ps.filter(p=>daysDiff(p.dueDate,T)<=0); if(!due.length) due=[ps[0]];
   const payAmt=due.reduce((s2,p)=>s2+p.amount,0)+((u.incInclude&&!u.increaseIgnored)?increaseDiff(u).total:0);
   const payMon=due.reduce((s2,p)=>s2+(p.months||1),0);
-  const lines=ps.map(p=>{ const dd=daysDiff(p.dueDate,T); const tone=TONE[dueTone(dd)];
-    const one=(p.months||1)===1;
-    const yr=p.from.y!==p.to.y; const sd=d=>fmtDate(d).slice(0,5)+(yr?"/"+String(d.y).slice(2):"");
-    const tag=p.beyond?' <span class="text-[9px] text-red-700 border border-red-200 bg-red-50 rounded px-1">بعد نهاية العقد</span>':(p.estimated?' <span class="text-[9px] text-orange-700 border border-orange-200 bg-orange-50 rounded px-1">تقديري</span>':'');
-    const part=p.partial?' <span class="text-[9px] text-orange-700 border border-orange-200 bg-orange-50 rounded px-1">جزئي</span>':'';
-    const lab=one?('<b class="font-semibold text-stone-800">'+MON_AR[p.from.m-1]+'</b> <span class="text-stone-400 tnum"><bdi dir="ltr">'+fmtDate(p.from).slice(0,5)+'</bdi> – <bdi dir="ltr">'+fmtDate(p.to).slice(0,5)+'</bdi></span>')
-      :('<b class="font-semibold text-stone-800"><bdi>'+monthsWord(p.months)+'</bdi></b> <span class="text-stone-400 tnum"><bdi dir="ltr">'+sd(p.from)+'</bdi> – <bdi dir="ltr">'+sd(p.to)+'</bdi></span>');
-    return '<div class="px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="min-w-0 truncate">'+lab+tag+part+'</span>'+
-      '<span class="shrink-0 inline-flex items-center gap-2"><span class="'+tone.txt+' font-semibold">'+dueLabel(dd)+'</span><b class="tnum text-stone-900">'+fmt(p.amount)+'</b></span></div>'; }).join("");
+  // سطر ملخص واحد للوحدة: عدد الشهور × القيمة · المدة · حالة أقدم قسط (التفاصيل شهر بشهر في صفحة الوحدة)
+  const nMon=ps.reduce((s2,p)=>s2+(p.months||1),0);
+  const rates=[]; ps.forEach(p=>{ const r=Math.round(p.amount/(p.months||1)); if(rates.indexOf(r)<0) rates.push(r); });
+  const yr=ps[0].from.y!==ps[ps.length-1].to.y; const sd=d=>fmtDate(d).slice(0,5)+(yr?"/"+String(d.y).slice(2):"");
+  const dd0=daysDiff(ps[0].dueDate,T); const tone0=TONE[dueTone(dd0)];
+  const tags=(ps.some(p=>p.beyond)?' <span class="text-[9px] text-red-700 border border-red-200 bg-red-50 rounded px-1">بعد نهاية العقد</span>':(ps.some(p=>p.estimated)?' <span class="text-[9px] text-orange-700 border border-orange-200 bg-orange-50 rounded px-1">تقديري</span>':''))+
+    (ps.some(p=>p.partial)?' <span class="text-[9px] text-orange-700 border border-orange-200 bg-orange-50 rounded px-1">جزئي</span>':'');
+  const lines='<div class="text-[11px] text-stone-500 leading-relaxed"><bdi>'+monthsWord(nMon)+'</bdi>'+(rates.length===1?' × <b class="text-stone-700 tnum">'+fmt(rates[0])+'</b>':'')+
+    ' · من <bdi dir="ltr">'+sd(ps[0].from)+'</bdi> لـ <bdi dir="ltr">'+sd(ps[ps.length-1].to)+'</bdi> · <span class="font-semibold '+tone0.txt+'">'+(nMon>1?(dd0<0?'أقدمهم ':'أولهم '):'')+dueLabel(dd0)+'</span>'+tags+'</div>';
   return '<div class="px-3.5 py-2.5">'+
     '<div class="flex items-center justify-between gap-2">'+
       '<div class="min-w-0">'+unitInfoBtn(u)+'</div>'+
@@ -1926,7 +1947,7 @@ function unitPayBlock(u,ps,m,noPay){
         (noPay?'':'<button data-act="quickPay" data-code="'+esc(u.code)+'" data-amt="'+Math.round(payAmt)+'" data-months="'+payMon+'" class="inline-flex items-center gap-1 rounded-xl bg-stone-500 text-white px-3 py-1.5 text-[11px] font-bold active:scale-[0.97]">'+icon("banknote",12)+' سداد</button>')+
       '</span>'+
     '</div>'+
-    '<div class="mt-2 rounded-xl border border-stone-200 divide-y divide-stone-100 text-[11px]">'+lines+'</div>'+
+    '<div class="mt-1">'+lines+'</div>'+
     calNoteHTML(u)+increaseAlertHTML(u)+'</div>';
 }
 function payRow(x,m){
@@ -1983,7 +2004,7 @@ function quickPayModal(){
   const pg=payBlockGaps(u,q.months); const lock=pg.length?' opacity-40 pointer-events-none':'';
   const info=[u.project,(norm(u.block)+norm(u.bldg)),u.apt].filter(Boolean).join(" ");
   const per=b.lines.length?periodAr(b.lines[0].from,b.lines[b.lines.length-1].to):"—";
-  const srcBtn=(v)=>'<button data-act="qpSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(q.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(v)+'</button>';
+  const srcBtn=(v)=>'<button data-act="qpSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(q.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(SRC_AR[v]||v)+'</button>';
   return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" data-qp-backdrop="1">'+
     '<div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden" data-qp-panel="1">'+
       '<div class="px-4 py-3 border-b border-stone-100 flex items-start justify-between gap-2">'+
@@ -2012,7 +2033,7 @@ function quickPayModal(){
         '<div><label class="block text-[11px] text-stone-500 mb-1">تاريخ السداد</label>'+
           '<input id="qp-date" type="date" value="'+ymdToInput(q.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/></div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">المصدر</label>'+
-          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Other")+'</div>'+
+          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+'</div>'+
           (q.source==="Other"?'<input id="qp-other" value="'+esc(q.sourceOther||"")+'" placeholder="اكتب المصدر" class="w-full mt-1.5 rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/>':"")+
         '</div>'+
       '</div>'+
@@ -2515,8 +2536,9 @@ function viewUnit(){
       const cls=srcCls[p.source]||srcCls.Other;
       return '<div class="flex items-center gap-3 px-4 py-2.5">'+
         '<div class="flex-1 min-w-0"><div class="flex items-center gap-2"><span class="font-bold tnum text-sm">'+fmt(p.amount)+'</span>'+
-          '<span class="inline-flex items-center text-[10px] font-medium border rounded-full px-1.5 py-0.5 '+cls+'">'+esc(p.source||"-")+(p.note?" · "+esc(p.note):"")+'</span></div>'+
+          '<span class="inline-flex items-center text-[10px] font-medium border rounded-full px-1.5 py-0.5 '+cls+'">'+esc(SRC_AR[p.source]||p.source||"-")+(p.note?" · "+esc(p.note):"")+'</span></div>'+
           '<div class="text-[11px] text-stone-500 mt-0.5">'+fmtDate(p.date)+(cov?' · '+esc(cov):"")+(p.leftover?' · فائض '+fmt(p.leftover):"")+'</div></div>'+
+        '<button data-act="editPay" data-code="'+esc(u.code)+'" data-id="'+esc(p.id)+'" title="تعديل الدفعة" class="shrink-0 grid place-items-center w-7 h-7 rounded-lg bg-stone-100 text-stone-500 hover:text-stone-800">'+icon("edit",13)+'</button>'+
         '<button data-act="delPay" data-code="'+esc(u.code)+'" data-id="'+esc(p.id)+'" class="shrink-0 grid place-items-center w-7 h-7 rounded-lg bg-stone-100 text-stone-400 hover:text-red-600">'+icon("trash",13)+'</button>'+
       '</div>';
     }).join("")+'</div></div>':"";
@@ -2999,9 +3021,10 @@ function bedsWord(b){ const n=parseInt(b,10); if(!n) return esc(b)+" غرف"; re
 function dueTone(dd){ return dd<0?"red":(dd<=SOON_WINDOW?"orange":"green"); }
 function daysWord(n){ return n===1?"يوم":(n===2?"يومين":(n<=10?(n+" أيام"):(n+" يوم"))); }
 function dueLabel(dd){ return dd<0?("متأخر "+daysWord(-dd)):(dd===0?"النهارده":("خلال "+daysWord(dd))); }
-const TONE={red:{txt:"text-red-600",chip:"bg-red-50 text-red-700 border-red-200",bar:"bg-red-500"},
-  orange:{txt:"text-orange-600",chip:"bg-orange-50 text-orange-700 border-orange-200",bar:"bg-orange-500"},
-  green:{txt:"text-emerald-600",chip:"bg-emerald-50 text-emerald-700 border-emerald-200",bar:"bg-emerald-500"}};
+const TONE={red:{txt:"text-red-600",chip:"bg-red-50 text-red-700 border-red-200",bar:"bg-red-400"},
+  orange:{txt:"text-orange-600",chip:"bg-orange-50 text-orange-700 border-orange-200",bar:"bg-orange-400"},
+  green:{txt:"text-emerald-600",chip:"bg-emerald-50 text-emerald-700 border-emerald-200",bar:"bg-emerald-400"}};
+const SRC_AR={"CIB OSOOL":"بنك","Mr. Feras":"فراس","Cash":"كاش","Other":"تاني"};
 function cur(){ return '<span class="text-[0.62em] font-medium text-stone-400 mr-0.5">ج.م</span>'; }
 function monthsWord(n){ n=+n||0; return n===1?"شهر واحد":(n===2?"شهرين":(n<=10?(n+" شهور"):(n+" شهر"))); }
 function periodBox(from,to,months,opts){
@@ -3419,12 +3442,24 @@ function render(){
   if(state.updateAvail){ html='<div class="mb-3 flex items-center justify-between gap-2 rounded-xl bg-stone-800 text-white px-3 py-2.5"><span class="text-[12px] leading-snug">فيه نسخة أحدث من الأداة.</span><button data-act="doUpdate" class="shrink-0 rounded-lg bg-white text-stone-800 px-3 py-1.5 text-[11px] font-bold">حدّث دلوقتي</button></div>'+html; }
   if(state.quickPay) html+=quickPayModal();
   if(state.pdfAsk) html+=pdfChoiceModal();
+  if(state.payEdit) html+=payEditModal();
   html+=toastHTML();
   paint(html);
   renderBNav();
   fitRows(); fitShrink(); fitUnits(); paneStickAfterRender();
 }
 // يخفي آخر اختيارات التاريخ اللي مش مكفّيها السطر (غير المختار) لحد ما السطر يكفي
+// نهاية العقد في الكارت: أقرب نهاية بين وحدات المالك — رمادي عادي، برتقالي لو باقي شهرين أو أقل، أحمر لو عدّت
+function contractEndHTML(units){
+  const ces=units.map(u=>u.contractEnd).filter(c=>c&&c.y).sort((a,b)=>ymdToUTC(a)-ymdToUTC(b)); if(!ces.length) return "";
+  const c=ces[0], dd=daysDiff(c,todayYmd()), many=ces.length>1 && ymdToUTC(ces[0])!==ymdToUTC(ces[ces.length-1]);
+  const tip=many?(' title="'+esc(units.filter(u=>u.contractEnd).map(u=>[u.project,(norm(u.block)+norm(u.bldg)),u.apt].filter(Boolean).join(" ")+": "+fmtDate(u.contractEnd)).join(" · "))+'"'):'';
+  const d='<bdi dir="ltr">'+fmtDate(c)+'</bdi>';
+  if(dd<0) return '<span class="shrink-0 text-[11px] font-semibold text-red-700 whitespace-nowrap"'+tip+'>عقد منتهي '+d+'</span>';
+  if(dd<=60) return '<span class="shrink-0 text-[11px] font-semibold text-orange-700 whitespace-nowrap"'+tip+'>عقد ينتهي '+d+'</span>';
+  return '<span class="shrink-0 text-[11px] text-stone-500 whitespace-nowrap"'+tip+'>عقد <b class="text-stone-700">'+d+'</b></span>';
+}
+function unitsWordShort(n){ return n>1?"الوحدات":"الوحدة"; }
 // أسماء وحدات المالك في الكارت المقفول: اللي يكفّي في السطر بالاسم كامل، والباقي عدد (+N)
 function unitNamesHTML(rows){
   const seen={}, us=[];
@@ -3484,7 +3519,7 @@ window.addEventListener("resize",function(){ try{fitShrink();}catch(e){} });
 function renderBNav(){
   const nav=document.getElementById("bnav"); if(!nav) return;
   const m=state.report;
-  const hide=(!SB.signedIn&&!state.localOnly)||state.pending||state.clearAsk||!state.owners.length||state.quickPay||state.pdfAsk||
+  const hide=(!SB.signedIn&&!state.localOnly)||state.pending||state.clearAsk||!state.owners.length||state.quickPay||state.pdfAsk||state.payEdit||
     ((state.view==="main"||!state.view)&&m&&m.collect)||state.editing||state.editingOwner;
   if(hide){ nav.innerHTML=""; return; }
   const v=state.view||"main";
@@ -3626,6 +3661,9 @@ function handleClick(e){
   if(state.quickPay && e.target && e.target.getAttribute && e.target.getAttribute("data-qp-backdrop")==="1"){
     state.quickPay=null; render(); return;
   }
+  if(state.payEdit && e.target && e.target.getAttribute && e.target.getAttribute("data-pe-backdrop")==="1"){
+    state.payEdit=null; render(); return;
+  }
   if(state.pdfAsk && e.target && e.target.getAttribute && e.target.getAttribute("data-pdf-backdrop")==="1"){
     state.pdfAsk=false; render(); return;
   }
@@ -3640,7 +3678,7 @@ function handleClick(e){
   if(act==="paneClose"){ state.pane=null; render(); return; }
   if(!state.readOnly&&t.closest&&t.closest("#pane")&&act==="editUnit"){ state.pane=null; state.view="unit"; state.unitBack="main"; }
   // وضع الاطّلاع فقط: امنع أي إجراء بيغيّر البيانات (لازم يكون أول حاجة)
-  if(state.readOnly && ["edSave","oEdSave","recordPay","bulkConfirm","doClear","applyReplace","applyUpdate","revAccept","revKeep","revAcceptAll","revKeepAll","revFixSettled","editUnit","editOwner","upload","restoreAuto","askClear","toggleCollect","delPay","ownInc","ownDec","setTagMode","quickPay","qpConfirm","qpAll","fixGaps","stuckDelAll","incIgnore","incRestore"].indexOf(act)>-1){
+  if(state.readOnly && ["editPay","peSave","edSave","oEdSave","recordPay","bulkConfirm","doClear","applyReplace","applyUpdate","revAccept","revKeep","revAcceptAll","revKeepAll","revFixSettled","editUnit","editOwner","upload","restoreAuto","askClear","toggleCollect","delPay","ownInc","ownDec","setTagMode","quickPay","qpConfirm","qpAll","fixGaps","stuckDelAll","incIgnore","incRestore"].indexOf(act)>-1){
     state.flash="وضع الاطّلاع فقط — سجّل دخول عشان تعدّل."; render(); return;
   }
   if(act==="upload"){document.getElementById("fileInput").click();}
@@ -3774,6 +3812,17 @@ function handleClick(e){
     if(n) showToast("تم تسجيل "+n+" دفعة بإجمالي "+fmt(total)+" ج.م ✓", bulkPaid.text);
     m.collect=false; m.rows={}; window.scrollTo(0,0); render();
   }
+  else if(act==="editPay"){ const f=findUnit(t.dataset.code); const p=f&&(f.u.payments||[]).find(x=>x.id===t.dataset.id); if(!p) return;
+    state.payEdit={code:f.u.code,id:p.id,amount:p.amount,date:p.date,source:p.source||"CIB OSOOL",note:p.note||""}; render(); }
+  else if(act==="peSrc"){ peSync(); if(state.payEdit){ state.payEdit.source=t.dataset.s; render(); } }
+  else if(act==="peClose"){ state.payEdit=null; render(); }
+  else if(act==="peSave"){ peSync(); const e=state.payEdit; if(!e) return; const f=findUnit(e.code); if(!f){ state.payEdit=null; render(); return; }
+    if(!(e.amount>0)){ state.flash="اكتب مبلغ صحيح."; render(); return; }
+    removePayment(f.u, e.id); recordPayment(f.u, e.amount, e.date, e.source, e.note);
+    const np=(f.u.payments||[])[f.u.payments.length-1];
+    computeAll(); markChange(1); save(); state.payEdit=null;
+    state.flash=(np&&np.leftover>0)?("اتعدّلت الدفعة ⚠️ منها "+fmt(np.leftover)+" فائض ما اترحّلش — راجع جدول الوحدة."):"اتعدّلت الدفعة واتوزعت على الشهور من جديد ✓";
+    render(); }
   else if(act==="delPay"){ const f=findUnit(t.dataset.code); if(f){ removePayment(f.u, t.dataset.id); computeAll(); markChange(1); save(); render(); } }
   if(act==="sbRetry"){ _sbRetryDelay=5000; sbTryPush(true); }
   else if(act==="openReadOnly"){ state.localOnly=true; state.readOnly=true; state.sbMsg=""; window.scrollTo(0,0); render(); }
