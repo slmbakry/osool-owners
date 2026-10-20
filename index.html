@@ -898,13 +898,13 @@ function groupPayModal(q){
       '</div></div></div>';
 }
 // رسالة عائمة تحت (بعد السداد) فيها زرار نسخ اللي اتسدد
-function showToast(msg,text){ const id=Date.now(); state.toast={id,msg,text,copied:false}; setTimeout(function(){ if(state.toast&&state.toast.id===id){ state.toast=null; render(); } },12000); }
+function showToast(msg,text){ const id=Date.now(); state.toast={id,msg,text,copied:false}; setTimeout(function(){ if(state.toast&&state.toast.id===id){ state.toast=null; bgRender(); } },12000); }
 function toastHTML(){ const t=state.toast; if(!t) return "";
   return '<div class="fixed inset-x-0 bottom-[84px] lg:bottom-6 z-[60] px-3 pointer-events-none"><div class="pointer-events-auto mx-auto max-w-md rounded-2xl bg-stone-800 text-white shadow-2xl px-3.5 py-2.5 flex items-center gap-2">'+
     '<span class="flex-1 min-w-0 text-[12px] leading-snug">'+esc(t.msg)+'</span>'+
     (t.text?'<button data-act="toastCopy" class="shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-bold '+(t.copied?'bg-emerald-500 text-white':'bg-white text-stone-800')+'">'+(t.copied?'✓ اتنسخ':'نسخ اللي اتسدد')+'</button>':'')+
     '<button data-act="toastClose" class="shrink-0 w-7 h-7 rounded-full bg-white/10 text-white text-base leading-none">×</button></div></div>'; }
-function flashCopied(key){ state.copied=key; render(); setTimeout(function(){ if(state.copied===key){ state.copied=null; render(); } },1400); }
+function flashCopied(key){ state.copied=key; render(); setTimeout(function(){ if(state.copied===key){ state.copied=null; bgRender(); } },1400); }
 // re-derive "مسدد حتى تاريخ" from the grid + anchor (date before the first unpaid period)
 function recomputeSettled(u){
   const anchor=unitAnchor(u); if(!anchor) return;
@@ -982,7 +982,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-10-06 22:45";
+const BUILD="2026-10-20 21:30";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -3511,8 +3511,23 @@ function renderBNav(){
       it("toggleMore",state.moreOpen?"x":"settings",state.moreOpen?"إغلاق":"المزيد",state.moreOpen,state.moreOpen?"":bdg)+
     '</div></div>';
 }
+// رندر في الخلفية (مزامنة/فحص تحديث/مؤقتات): لو المستخدم بيكتب في خانة، نأجّله لحد ما يخرج منها
+// عشان الصفحة ما «تطرده» من خانة البحث وهو لسه بيدوس عليها
+function bgRender(){
+  const a=document.activeElement;
+  if(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA") && !/^(checkbox|radio|button|submit|file)$/i.test(a.type||"")){
+    state._pendingRender=true;
+    if(!a._bgWait){ a._bgWait=1; a.addEventListener("blur",function(){ a._bgWait=0; if(state._pendingRender){ state._pendingRender=false; setTimeout(render,0); } },{once:true}); }
+    return;
+  }
+  state._pendingRender=false; render();
+}
 function paint(html){
+  // لو فيه خانة كتابة عليها الفوكس، نرجّعه ليها بعد إعادة الرسم (نفس الـ id ونفس مكان المؤشر)
+  const ae=document.activeElement; let keep=null;
+  if(ae && ae.id && app.contains(ae) && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")){ keep={id:ae.id,s:null,e:null}; try{ keep.s=ae.selectionStart; keep.e=ae.selectionEnd; }catch(err){} }
   app.innerHTML=html;
+  if(keep){ const el=document.getElementById(keep.id); if(el && el!==document.activeElement){ try{ el.focus({preventScroll:true}); if(keep.s!=null) el.setSelectionRange(keep.s,keep.e); }catch(err){} } }
   renderSyncBar();
   const sn=document.getElementById("screen-name"); if(sn)sn.textContent=screenTitle();
   if(state._focusClear){ const ci=document.getElementById("clearWord"); if(ci){ ci.focus(); const v=ci.value; ci.value=""; ci.value=v; } state._focusClear=false; }
@@ -4339,7 +4354,7 @@ let _updCheckAt=0;
 async function checkUpdate(){
   if(location.protocol.indexOf("http")!==0) return; const now=Date.now(); if(now-_updCheckAt<120000) return; _updCheckAt=now;
   try{ const r=await fetch(location.pathname+"?v="+now,{cache:"no-store"}); if(!r.ok) return; const t=await r.text();
-    const mm=t.match(/const BUILD="([^"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; render(); } }catch(e){}
+    const mm=t.match(/const BUILD="([^"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; bgRender(); } }catch(e){}
 }
 checkUpdate(); document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") checkUpdate(); });
 // نسخة احتياطية تلقائية أسبوعية — تنزّل لوحدها من غير ما تفتكر
@@ -4365,22 +4380,22 @@ function autoBackupCheck(){
   state.sbBusy=false;
   if(r&&r.msg){ state.sbMsg=r.msg; state.sbOk=!!r.ok; }
   if(r&&!r.ok&&/الإنترنت/.test(r.msg||"")) state.sbOffline=true;
-  render();
-  setTimeout(function(){ autoBackupCheck(); render(); }, 3000);
-}catch(e){ state.sbBusy=false; state.sbOffline=true; render(); } })();
+  bgRender();
+  setTimeout(function(){ autoBackupCheck(); bgRender(); }, 3000);
+}catch(e){ state.sbBusy=false; state.sbOffline=true; bgRender(); } })();
 (async function initGH(){ try{
   if(!GH.configured) return;
   state.ghBusy=true; renderSyncBar();
   const r=await GH.boot();
   state.ghBusy=false;
   if(r&&r.msg){ state.ghMsg=r.msg; state.ghOk=!!r.ok; }
-  render();
+  bgRender();
 }catch(e){ state.ghBusy=false; } })();
 (async function initSync(){ try{
   if(!SYNC_UI_ENABLED) return;
   if(!SYNC.supported) return;
   const had=await SYNC.restoreHandle();
-  if(had){ const r=await SYNC.autoPull(); if(r&&r.msg){ state.syncMsg=r.msg; } render(); }
+  if(had){ const r=await SYNC.autoPull(); if(r&&r.msg){ state.syncMsg=r.msg; } bgRender(); }
 }catch(e){} })();
 document.addEventListener("visibilitychange",function(){
   try{ if(document.visibilityState==="hidden" && typeof SB!=="undefined" && SB.signedIn && pendCount()>0){
