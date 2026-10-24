@@ -148,7 +148,8 @@ const PATHS = {
   minus:'<line x1="5" x2="19" y1="12" y2="12"/>',
   receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>',
   fileText:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M8 9h2"/>',
-  printer:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+printer:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
   tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
   edit:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/>',
   arrowDown:'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
@@ -982,7 +983,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-10-20 22:30";
+const BUILD="2026-10-24 14:40";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1899,20 +1900,156 @@ function pdfChoiceNeeded(){ const r=state.report; if(!r) return false; let data;
 function pdfChoiceModal(){
   if(!state.pdfAsk) return ""; const r=state.report||{}; let n=0; try{ n=buildReport().length; }catch(e){}
   const rng=(r.from||r.to)?((r.from?'من <bdi dir="ltr">'+fmtDate(r.from)+'</bdi> ':'')+(r.to?'حتى <bdi dir="ltr">'+fmtDate(r.to)+'</bdi>':'')):'كل المستحقات';
-  const opt=(m,t,d,main)=>'<button data-act="pdfGo" data-m="'+m+'" class="w-full text-right rounded-2xl border '+(main?'border-stone-400 bg-stone-50':'border-stone-200 bg-white')+' p-3 flex items-center justify-between gap-3 active:scale-[0.99]">'+
-    '<span class="min-w-0"><span class="block text-[13px] font-bold text-stone-800">'+t+'</span><span class="block text-[11px] text-stone-500 mt-0.5">'+d+'</span></span>'+
-    '<span class="shrink-0 text-stone-400">'+icon("printer",15)+'</span></button>';
-  return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" data-pdf-backdrop="1">'+
-    '<div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden">'+
+  const multi=pdfChoiceNeeded();
+  const opt=(m,t,d,main)=>'<div class="rounded-2xl border '+(main?'border-stone-400 bg-stone-50':'border-stone-200 bg-white')+' p-3">'+
+    '<div class="text-[13px] font-bold text-stone-800">'+t+'</div><div class="text-[11px] text-stone-500 mt-0.5">'+d+'</div>'+
+    '<div class="flex gap-1.5 mt-2">'+
+      '<button data-act="pdfSend" data-m="'+m+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold active:scale-[0.99] '+(main?'bg-emerald-600 text-white':'border border-emerald-300 bg-emerald-50 text-emerald-700')+'">'+icon("send",14)+' إرسال</button>'+
+      '<button data-act="pdfGo" data-m="'+m+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white text-stone-700 py-2 text-[12px] font-semibold active:scale-[0.99]">'+icon("printer",14)+' طباعة</button>'+
+    '</div></div>';
+  return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-3 sm:p-4" data-pdf-backdrop="1">'+
+    '<div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">'+
       '<div class="px-4 py-3 border-b border-stone-100 flex items-start justify-between gap-2">'+
-        '<div class="min-w-0"><div class="font-bold text-sm">خيارات الطباعة</div>'+
+        '<div class="min-w-0"><div class="font-bold text-sm">إرسال أو طباعة الكشف</div>'+
           '<div class="text-[11px] text-stone-500 mt-0.5">'+ownersWord(n)+' · '+rng+'</div></div>'+
         '<button data-act="pdfClose" class="w-8 h-8 shrink-0 rounded-full bg-stone-100 text-stone-500 text-lg leading-none">×</button></div>'+
-      '<div class="p-4 space-y-2">'+
-        opt("all","التقرير الكامل","الكشف الإجمالي ثم الكشوف التفصيلية للملاك",true)+
-        opt("sum","الكشف الإجمالي فقط","ملخص مستحقات الملاك في جدول واحد",false)+
-        opt("det","الكشف التفصيلي فقط","كشف مستقل لكل مالك ببيانات التحويل",false)+
+      '<div class="p-3 space-y-2">'+
+        (multi?(opt("all","التقرير الكامل","الكشف الإجمالي ثم الكشوف التفصيلية للملاك",true)+
+          opt("sum","الكشف الإجمالي فقط","ملخص مستحقات الملاك في جدول واحد",false)+
+          opt("det","الكشف التفصيلي فقط","كشف مستقل لكل مالك ببيانات التحويل",false))
+          :opt("","كشف المستحقات","كشف التحويل بالمدة والفلتر الحاليين",true))+
+        '<div class="text-[10.5px] text-stone-400 px-1 pt-0.5">اسم الملف: <span class="text-stone-600 font-medium break-all">'+esc(pdfFileName("report",multi?"all":"").replace(/\.pdf$/,""))+'</span> <span class="text-[9px] text-stone-400 border border-stone-200 rounded px-1">PDF</span></div>'+
       '</div></div></div>';
+}
+// ===== إرسال PDF مباشرة من الأداة (قايمة المشاركة في الموبايل) — من غير تنزيل =====
+// الصفحة بتترسم بالمتصفح نفسه (SVG foreignObject) عشان العربي يطلع مظبوط، وكل صفحة صورة JPEG جوه PDF بنكتبه إحنا
+const safeFn=s0=>String(s0||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").trim().slice(0,120);
+function pdfFileName(kind,mode,ownerName){
+  if(kind==="owner") return safeFn("ورقة المالك - "+ownerName)+".pdf";
+  const r=state.report||{};
+  let who=""; if(r.benKey){ try{ const d0=buildReport(); if(d0.length && d0.every(g=>benKey(g.o)===r.benKey)) who=norm(d0[0].o.benName)||d0[0].o.name; }catch(e){} }
+  const comps=allCompounds(), cs=compoundSet(), sel=comps.filter(c=>cs.has(c)); let place="";
+  if(sel.length && sel.length<comps.length){ const g=compGroups();
+    const gn=Object.keys(g).find(k=>g[k].length && g[k].length===sel.length && g[k].every(c=>cs.has(c)));
+    place=gn||(sel.length<=2?sel.join(" و "):(sel.length+" كمبوند")); }
+  const d=a=>String(a.d).padStart(2,"0")+"-"+String(a.m).padStart(2,"0")+"-"+a.y;
+  const rng=(r.from||r.to)?(((r.from?"من "+d(r.from)+" ":"")+(r.to?"حتى "+d(r.to):"")).trim()):"كل المستحقات";
+  const md=mode==="sum"?" - الكشف الإجمالي":mode==="det"?" - الكشف التفصيلي":"";
+  return safeFn("مستحقات"+(who?" "+who:"")+(place?" "+place:"")+" - "+rng+md)+".pdf";
+}
+const PDF_FONT_URL="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap";
+let _pdfFontCSS=null;
+function abToB64(buf){ const b=new Uint8Array(buf); let s0=""; for(let i=0;i<b.length;i+=0x8000) s0+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s0); }
+async function pdfFontCSS(){
+  if(_pdfFontCSS!=null) return _pdfFontCSS;
+  try{
+    const css=await (await fetch(PDF_FONT_URL)).text();
+    const blocks=css.split("/*").slice(1).map(b=>"/*"+b).filter(b=>/^\/\*\s*(arabic|latin)\s*\*\//.test(b));
+    const out=await Promise.all(blocks.map(async b=>{ const m=b.match(/url\((https:[^)]+)\)/); if(!m) return "";
+      const buf=await (await fetch(m[1])).arrayBuffer(); return b.replace(m[1],"data:font/woff2;base64,"+abToB64(buf)); }));
+    _pdfFontCSS=out.join("\n");
+  }catch(e){ _pdfFontCSS=""; }
+  return _pdfFontCSS;
+}
+function loadImg(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("تعذّر رسم الصفحة")); im.src=src; }); }
+function canvasJpeg(cv,q){ return new Promise((res,rej)=>{ try{ cv.toBlob(b=>{ if(!b) return rej(new Error("تعذّر تحويل الصفحة")); b.arrayBuffer().then(a=>res(new Uint8Array(a))); },"image/jpeg",q); }catch(e){ rej(e); } }); }
+async function htmlToPdfBlob(html,onProg){
+  const PW0=794, PH=1123, MX=38, M=34, W=PW0-2*MX, H=PH-2*M, S=2;   // A4 بـ 96dpi وهوامش زي الطباعة (~1 سم)
+  const fcss=await pdfFontCSS();
+  const src=new DOMParser().parseFromString(html,"text/html");
+  const css=[...src.querySelectorAll("style")].map(x=>x.textContent).join("\n").replace(/\bbody\s*\{/g,"#pdfroot{")+
+    "\n#pdfroot{width:"+W+"px;background:#fff;}\n#pdfroot a{color:inherit;text-decoration:none;}";
+  const fr=document.createElement("iframe");
+  fr.setAttribute("aria-hidden","true");
+  fr.style.cssText="position:fixed;left:-30000px;top:0;width:"+W+"px;height:"+PH+"px;border:0;opacity:0;pointer-events:none";
+  document.body.appendChild(fr);
+  try{
+    const d=fr.contentDocument; d.open();
+    d.write("<!doctype html><html><head><meta charset='utf-8'><style>"+fcss+"\n"+css+"</style></head><body style='margin:0'><div id='pdfroot' dir='rtl' lang='ar'>"+src.body.innerHTML+"</div></body></html>");
+    d.close();
+    await new Promise(r=>setTimeout(r,60)); try{ await d.fonts.ready; }catch(e){}
+    await Promise.all([...d.images].map(im=>im.complete?0:new Promise(r=>{ im.onload=im.onerror=r; })));
+    const root=d.getElementById("pdfroot"); const top0=root.getBoundingClientRect().top;
+    const total=Math.ceil(root.getBoundingClientRect().height);
+    const yy=sel=>[...root.querySelectorAll(sel)].map(el=>el.getBoundingClientRect().top-top0-2);   // -2: عشان حد العنصر اللي بعده ما يبانش في آخر الصفحة
+    const secTops=yy(".sec,.own,.rh,.totbar,.gtop,.rf");
+    const rowTops=yy("tr,.sec-h,.sec-sub,.rbx,.boxes,.bank,.oh,.hint,.warnnote,.missnote");
+    const forced=[...root.querySelectorAll(".pgbrk")].map(el=>el.getBoundingClientRect().bottom-top0);
+    // نقط القطع: فاصل صفحة إجباري ← بداية قسم (لو الصفحة اتملت نصها) ← بداية سطر ← قطع مباشر
+    const cuts=[]; let s0=0, guard=0;
+    while(s0<total-2 && guard++<400){
+      const lim=s0+H; let c=null;
+      const f=forced.filter(v=>v>s0+40 && v<=lim && v<total-2); if(f.length) c=Math.min(...f);
+      if(c==null && total<=lim) c=total;
+      if(c==null){ const a=secTops.filter(v=>v>s0+H*0.5 && v<=lim); if(a.length) c=Math.max(...a); }
+      if(c==null){ const a=rowTops.concat(secTops).filter(v=>v>s0+40 && v<=lim); if(a.length) c=Math.max(...a); }
+      if(c==null) c=lim;
+      cuts.push([s0,c]); s0=c;
+    }
+    const xhtml=new XMLSerializer().serializeToString(root);
+    const inner='<foreignObject x="0" y="0" width="'+W+'" height="'+total+'"><div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA['+fcss+"\n"+css+']]></style>'+xhtml+'</div></foreignObject>';
+    const cv=document.createElement("canvas"); cv.width=PW0*S; cv.height=PH*S; const cx=cv.getContext("2d");
+    const pages=[];
+    for(let i=0;i<cuts.length;i++){
+      const a=cuts[i][0], h=cuts[i][1]-cuts[i][0];
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+(W*S)+'" height="'+Math.ceil(h*S)+'" viewBox="0 '+a+' '+W+' '+h+'">'+inner+'</svg>';
+      const im=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg));
+      const draw=()=>{ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(im,MX*S,M*S,W*S,Math.ceil(h*S)); };
+      draw(); if(i===0){ await new Promise(r=>setTimeout(r,120)); draw(); }   // سفاري أحياناً بيرسم الخط متأخر أول مرة
+      pages.push({w:cv.width,h:cv.height,bytes:await canvasJpeg(cv,0.82)});
+      if(onProg) onProg(i+1,cuts.length);
+    }
+    return jpegsToPdf(pages);
+  } finally { fr.remove(); }
+}
+function jpegsToPdf(pages){
+  const enc=new TextEncoder(); const parts=[]; let len=0; const offs=[];
+  const push=x=>{ const b=typeof x==="string"?enc.encode(x):x; parts.push(b); len+=b.length; };
+  const obj=(id,fn)=>{ offs[id]=len; push(id+" 0 obj\n"); fn(); push("\nendobj\n"); };
+  const n=pages.length, PW="595.28", PHt="841.89";
+  push("%PDF-1.4\n");
+  obj(1,()=>push("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2,()=>push("<< /Type /Pages /Kids ["+pages.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"] /Count "+n+" >>"));
+  pages.forEach((p,i)=>{ const pid=3+i*3, cid=pid+1, iid=pid+2; const cs="q "+PW+" 0 0 "+PHt+" 0 0 cm /Im0 Do Q";
+    obj(pid,()=>push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PHt+"] /Resources << /XObject << /Im0 "+iid+" 0 R >> >> /Contents "+cid+" 0 R >>"));
+    obj(cid,()=>push("<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream"));
+    obj(iid,()=>{ push("<< /Type /XObject /Subtype /Image /Width "+p.w+" /Height "+p.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+p.bytes.length+" >>\nstream\n"); push(p.bytes); push("\nendstream"); });
+  });
+  const xref=len, tot=3+n*3;
+  let x="xref\n0 "+tot+"\n0000000000 65535 f \n"; for(let i=1;i<tot;i++) x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  push(x+"trailer\n<< /Size "+tot+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+// شاشة صغيرة فوق الأداة أثناء التجهيز (من غير render عشان ما نلمسش حالة الأداة)
+function pdfOv(inner){ let el=document.getElementById("pdfov");
+  if(inner==null){ if(el) el.remove(); return null; }
+  if(!el){ el=document.createElement("div"); el.id="pdfov"; el.className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-6"; document.body.appendChild(el); }
+  el.innerHTML='<div class="w-full max-w-xs rounded-3xl bg-white shadow-2xl p-5 text-center">'+inner+'</div>'; return el; }
+function downloadBlob(blob,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); }
+let _pdfBusy=false;
+async function sendPdf(html,name){
+  if(_pdfBusy) return; _pdfBusy=true;
+  const spin='<div class="mx-auto mb-3 w-9 h-9 rounded-full border-[3px] border-stone-200 border-t-emerald-600 animate-spin"></div>';
+  pdfOv(spin+'<div class="text-sm font-bold text-stone-800">بيجهز الملف…</div><div id="pdfovp" class="text-[11px] text-stone-500 mt-1 break-all">'+esc(name)+'</div>');
+  try{
+    let blob;
+    try{ blob=await htmlToPdfBlob(html,(i,n)=>{ const p=document.getElementById("pdfovp"); if(p) p.textContent="صفحة "+i+" من "+n; }); }
+    catch(e){ pdfOv(null); alert("تعذّر تجهيز الملف ("+e.message+") — هتفتح الطباعة بدلها."); openPrint(html); return; }
+    const file=new File([blob],name,{type:"application/pdf"});
+    let ok=false; try{ ok=!!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+    if(!ok){ pdfOv(null); downloadBlob(blob,name); showToast("المتصفح ده مش بيدعم الإرسال المباشر — الملف اتنزّل"); render(); return; }
+    try{ await navigator.share({files:[file]}); pdfOv(null); }
+    catch(e){
+      if(e && e.name==="AbortError"){ pdfOv(null); return; }
+      // التجهيز طوّل والمتصفح نسي الضغطة: زرار تأكيد واحد
+      const el=pdfOv('<div class="text-sm font-bold text-stone-800">الملف جاهز</div><div class="text-[11px] text-stone-500 mt-1 break-all">'+esc(name)+'</div>'+
+        '<button id="pdfovgo" class="mt-4 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white py-2.5 text-sm font-semibold">'+icon("send",15)+' إرسال</button>'+
+        '<button id="pdfovx" class="mt-2 w-full rounded-xl border border-stone-200 py-2 text-xs font-medium text-stone-600">إلغاء</button>');
+      el.querySelector("#pdfovgo").onclick=async()=>{ try{ await navigator.share({files:[file]}); pdfOv(null); }
+        catch(e2){ if(e2&&e2.name==="AbortError"){ pdfOv(null); return; } pdfOv(null); downloadBlob(blob,name); } };
+      el.querySelector("#pdfovx").onclick=()=>pdfOv(null);
+    }
+  } finally { _pdfBusy=false; }
 }
 // ===== وحدة واحدة = زرار سداد واحد + الأقساط سطور خفيفة تحته =====
 function unitRowsHTML(rows,m,barKey){
@@ -3076,13 +3213,16 @@ function ownerDocSection(o){
     (unitsHtml||'<p class="text-xs text-stone-400 py-2">مفيش مستحقات حالية.</p>')+
     (ownerBeyond?'<p class="text-[10px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 mt-2 font-semibold">⚠ بعض الشهور تتعدّى نهاية عقد المالك — تأكّد من التجديد أو استمرار الإيجار قبل التحويل.</p>':'')+
     (missSet.size?'<p class="text-[10px] text-orange-800 bg-orange-50 border border-orange-300 rounded-lg px-2.5 py-1.5 mt-2 font-semibold">⚠ لا توجد مستحقات مسجّلة عن: '+[...missSet].join('، ')+' — قُدّرت بقيمة آخر إيجار شهري؛ يُرجى تسجيل المستحقات بالدفاتر.</p>':'')+
-    '<button data-act="printOwner" data-key="'+esc(o.key)+'" class="w-full mt-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-500 text-white py-2.5 text-xs font-semibold active:scale-[0.99]">'+icon("printer",14)+' طباعة ورقة المالك</button>'+
+    '<div class="flex gap-1.5 mt-3">'+
+      '<button data-act="sendOwner" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white py-2.5 text-xs font-semibold active:scale-[0.99]">'+icon("send",14)+' إرسال ورقة المالك</button>'+
+      '<button data-act="printOwner" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-500 text-white py-2.5 text-xs font-semibold active:scale-[0.99]">'+icon("printer",14)+' طباعة</button>'+
+    '</div>'+
     '<div class="flex gap-1.5 mt-1.5">'+
       '<button data-act="copyTransfer" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 py-2 text-xs font-medium active:scale-[0.99]">'+icon("creditCard",13)+' نسخ بيانات التحويل</button>'+
       '<button data-act="copyUnits" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 py-2 text-xs font-medium active:scale-[0.99]">'+icon("home",13)+' نسخ الوحدات والقيم</button>'+
     '</div></div>';
 }
-function printReport(mode){
+function printReport(mode,asHtml){
   const data=buildReport(); if(!data.length){alert("مفيش بيانات في المدة دي.");return;}
   const ds=a=>a?(String(a.d).padStart(2,"0")+"/"+String(a.m).padStart(2,"0")+"/"+a.y):"";
   const r=state.report; const rangeTxt=(r.from||r.to)?((r.from?ds(r.from):"البداية")+" — "+(r.to?ds(r.to):"النهاية")):"كل المستحقات";
@@ -3229,7 +3369,9 @@ function printReport(mode){
   // خيارات الطباعة: التقرير الكامل (الافتراضي) · الكشف الإجمالي فقط · الكشف التفصيلي فقط
   const only=benMode?null:(mode==="sum"||mode==="det"?mode:null);
   const body2="<div class='totbar'><span>الإجمالي العام · "+data.length+" مالك</span><span class='v'>"+fmt(grand)+" ج.م</span></div>"+(only==="det"?"":summary)+(only==="sum"?"":body);
-  openPrint(reportShell("تقرير المستحقات للتحويل"+(only==="sum"?" — الكشف الإجمالي":only==="det"?" — الكشف التفصيلي":""),"المدة: "+rangeTxt,body2));
+  const html=reportShell("تقرير المستحقات للتحويل"+(only==="sum"?" — الكشف الإجمالي":only==="det"?" — الكشف التفصيلي":""),"المدة: "+rangeTxt,body2);
+  if(asHtml) return html;
+  openPrint(html);
 }
 
 
@@ -4030,8 +4172,11 @@ function handleClick(e){
     if(m2.expanded.size>=all.length && all.length){ m2.expanded=new Set(); } else { m2.expanded=new Set(all); } render(); }
   else if(act==="rToggle"){ syncMainFromDOM(); const k=t.dataset.key; const s=ensureMain().expanded; if(s.has(k))s.delete(k); else s.add(k); render(); }
   else if(act==="rExcel"){ syncMainFromDOM(); try{exportReportExcel();}catch(e){alert("تعذّر التصدير: "+e.message);} }
-  else if(act==="rPdf"){ syncMainFromDOM(); if(pdfChoiceNeeded()){ state.pdfAsk=true; render(); } else { try{printReport();}catch(e){alert("تعذّرت الطباعة: "+e.message);} } }
-  else if(act==="pdfGo"){ const md=t.dataset.m; state.pdfAsk=false; render(); try{printReport(md);}catch(e){alert("تعذّرت الطباعة: "+e.message);} }
+  else if(act==="rPdf"){ syncMainFromDOM(); let has=false; try{ has=buildReport().length>0; }catch(e){} if(!has){ alert("مفيش بيانات في المدة دي."); } else { state.pdfAsk=true; render(); } }
+  else if(act==="pdfGo"){ const md=t.dataset.m||undefined; state.pdfAsk=false; render(); try{printReport(md);}catch(e){alert("تعذّرت الطباعة: "+e.message);} }
+  else if(act==="pdfSend"){ const md=t.dataset.m||undefined; let html=null; try{ html=printReport(md,true); }catch(e){ alert("تعذّر تجهيز الكشف: "+e.message); }
+    if(html){ const nm=pdfFileName("report",md||""); state.pdfAsk=false; render(); sendPdf(html,nm); } }
+  else if(act==="sendOwner"){ const o=state.owners.find(x=>x.key===t.dataset.key); if(o){ if(!ownerPayableUnits(o).length){ alert("مفيش مستحقات للمالك ده."); } else sendPdf(ownerDocsHTML([o]),pdfFileName("owner",null,o.name)); } }
   else if(act==="pdfClose"){ state.pdfAsk=false; render(); }
   else if(act==="demo"){loadDemo();}
   else if(act==="comp"){syncMainFromDOM();const c=t.dataset.c;const cs=compoundSet();if(cs.has(c))cs.delete(c);else cs.add(c);if(cs.size===0)state.compounds=new Set(allCompounds());render();}
