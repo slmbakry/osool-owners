@@ -983,7 +983,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-10-24 14:40";
+const BUILD="2026-12-22 11:00";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1173,18 +1173,18 @@ function loadDemo(){
   const apr26=monIdxOf({y:2026,m:4}); // for an Aug-anniversary owner: increase appears Aug
   const jun=monIdxOf({y:2026,m:6});
   const owners=[
-    {name:"رحاب احمد عبد الواحد",payMethods:["CASH"],bank:"",benName:"",benAcc:"",phone:"01001112233",units:[
-      {code:"60001002",name:"رحاب احمد عبد الواحد",project:"Porto",block:"",bldg:"A",apt:"2",beds:"1",rent:8333,payMethod:"CASH",
+    {name:"مالك تجريبي 1",payMethods:["CASH"],bank:"",benName:"",benAcc:"",phone:"01000000001",units:[
+      {code:"60001002",name:"مالك تجريبي 1",project:"Porto",block:"",bldg:"A",apt:"2",beds:"1",rent:8333,payMethod:"CASH",
        contractEnd:{y:2026,m:7,d:31}, settled:{y:2026,m:6,d:30}, lastPay:{y:2026,m:6,d:10}, payEvery:1,
        grid:grid([[8333,8333],[8333,8333],[8333,8333],[9166,0],[9166,0],[9166,0]],apr26)} // Apr,May,Jun paid; Jul.. note: end 31-07 -> anniv Aug
     ]},
-    {name:"احمد محمود فهمى عبده",payMethods:["CIB"],bank:"CIB",benName:"AHMED MAHMOUD FAHMY",benAcc:"100055349074",phone:"01146160404",units:[
-      {code:"60001003",name:"احمد محمود فهمى عبده",project:"Mivida",block:"1",bldg:"B",apt:"3",beds:"2",rent:50000,payMethod:"CIB",
+    {name:"مالك تجريبي 2",payMethods:["CIB"],bank:"CIB",benName:"DEMO OWNER 2",benAcc:"000000000002",phone:"01000000002",units:[
+      {code:"60001003",name:"مالك تجريبي 2",project:"Mivida",block:"1",bldg:"B",apt:"3",beds:"2",rent:50000,payMethod:"CIB",
        contractEnd:{y:2026,m:7,d:31}, settled:{y:2026,m:6,d:30}, lastPay:{y:2026,m:6,d:14}, payEvery:3,
        grid:grid([[50000,50000],[50000,0],[55000,0],[55000,0]],jun)} // Jun paid; Jul=50k unpaid (next due, overdue), Aug=55k (renewal increase), Sep=55k
     ]},
-    {name:"هدى ثابت مصطفى",payMethods:["Instapay"],bank:"",benName:"هدى ثابت",benAcc:"01112223334",phone:"01098765432",units:[
-      {code:"60002725",name:"هدى ثابت مصطفى",project:"Village",block:"B",bldg:"5",apt:"725",beds:"3",rent:40000,payMethod:"Instapay",
+    {name:"مالك تجريبي 3",payMethods:["Instapay"],bank:"",benName:"مالك تجريبي 3",benAcc:"01000000003",phone:"01000000003",units:[
+      {code:"60002725",name:"مالك تجريبي 3",project:"Village",block:"B",bldg:"5",apt:"725",beds:"3",rent:40000,payMethod:"Instapay",
        contractEnd:{y:2026,m:5,d:15}, settled:{y:2026,m:5,d:31}, lastPay:{y:2026,m:5,d:20}, payEvery:3,
        grid:grid([[40000,40000],[40000,0],[40000,0],[40000,0]],monIdxOf({y:2026,m:5}))} // holdover (ended 15-May), next due overdue
     ]}
