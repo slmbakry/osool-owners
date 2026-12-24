@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-24 15:00";
+const BUILD="2026-12-24 17:20";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1923,6 +1923,7 @@ function pdfChoiceModal(){
       '<div class="p-3 space-y-2">'+
         (multi?(opt("all","التقرير الكامل","الكشف الإجمالي ثم الكشوف التفصيلية للملاك",true)+
           opt("sum","الكشف الإجمالي فقط","ملخص مستحقات الملاك في جدول واحد",false)+
+          opt("cmp","الكشف الإجمالي حسب الكمبوند","كل كمبوند في صفحة مستقلة، والخارج مع بعضه",false)+
           opt("det","الكشف التفصيلي فقط","كشف مستقل لكل مالك ببيانات التحويل",false))
           :opt("","كشف المستحقات","كشف التحويل بالمدة والفلتر الحاليين",true))+
         '<div class="text-[10.5px] text-stone-400 px-1 pt-0.5">اسم الملف: <span class="text-stone-600 font-medium break-all">'+esc(pdfFileName("report",multi?"all":"").replace(/\.pdf$/,""))+'</span> <span class="text-[9px] text-stone-400 border border-stone-200 rounded px-1">PDF</span></div>'+
@@ -1941,7 +1942,7 @@ function pdfFileName(kind,mode,ownerName){
     place=gn||(sel.length<=2?sel.join(" و "):(sel.length+" كمبوند")); }
   const d=a=>String(a.d).padStart(2,"0")+"-"+String(a.m).padStart(2,"0")+"-"+a.y;
   const rng=(r.from||r.to)?(((r.from?"من "+d(r.from)+" ":"")+(r.to?"حتى "+d(r.to):"")).trim()):"كل المستحقات";
-  const md=mode==="sum"?" - الكشف الإجمالي":mode==="det"?" - الكشف التفصيلي":"";
+  const md=mode==="sum"?" - الكشف الإجمالي":mode==="cmp"?" - حسب الكمبوند":mode==="det"?" - الكشف التفصيلي":"";
   return safeFn("مستحقات"+(who?" "+who:"")+(place?" "+place:"")+" - "+rng+md)+".pdf";
 }
 const PDF_FONT_URL="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap";
@@ -1983,15 +1984,16 @@ async function htmlToPdfBlob(html,onProg){
     const rowTops=yy("tr,.sec-h,.sec-sub,.rbx,.boxes,.bank,.oh,.hint,.warnnote,.missnote");
     const forced=[...root.querySelectorAll(".pgbrk")].map(el=>el.getBoundingClientRect().bottom-top0);
     // نقط القطع: فاصل صفحة إجباري ← بداية قسم (لو الصفحة اتملت نصها) ← بداية سطر ← قطع مباشر
+    const reps=[...root.querySelectorAll("table.rep")].map(t=>{ const b=t.getBoundingClientRect(), h=t.tHead.getBoundingClientRect(); return {a:h.top-top0,h:h.height,b0:h.bottom-top0,e:b.bottom-top0}; });
     const cuts=[]; let s0=0, guard=0;
     while(s0<total-2 && guard++<400){
-      const lim=s0+H; let c=null;
+      const hd=reps.find(t=>s0>t.b0+4 && s0<t.e-8)||null; const lim=s0+H-(hd?hd.h:0); let c=null;
       const f=forced.filter(v=>v>s0+40 && v<=lim && v<total-2); if(f.length) c=Math.min(...f);
       if(c==null && total<=lim) c=total;
       if(c==null){ const a=secTops.filter(v=>v>s0+H*0.5 && v<=lim); if(a.length) c=Math.max(...a); }
       if(c==null){ const a=rowTops.concat(secTops).filter(v=>v>s0+40 && v<=lim); if(a.length) c=Math.max(...a); }
       if(c==null) c=lim;
-      cuts.push([s0,c]); s0=c;
+      cuts.push([s0,c,hd]); s0=c;
     }
     const xhtml=new XMLSerializer().serializeToString(root);
     const inner='<foreignObject x="0" y="0" width="'+W+'" height="'+total+'"><div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA['+fcss+"\n"+css+']]></style>'+xhtml+'</div></foreignObject>';
@@ -1999,9 +2001,9 @@ async function htmlToPdfBlob(html,onProg){
     const pages=[];
     for(let i=0;i<cuts.length;i++){
       const a=cuts[i][0], h=cuts[i][1]-cuts[i][0];
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+(W*S)+'" height="'+Math.ceil(h*S)+'" viewBox="0 '+a+' '+W+' '+h+'">'+inner+'</svg>';
-      const im=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg));
-      const draw=()=>{ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(im,MX*S,M*S,W*S,Math.ceil(h*S)); };
+      const shot=(a,h)=>loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+(W*S)+'" height="'+Math.ceil(h*S)+'" viewBox="0 '+a+' '+W+' '+h+'">'+inner+'</svg>'));
+      const im=await shot(a,h), hd=cuts[i][2], hi=hd?await shot(hd.a,hd.h):null, top=hd?hd.h*S:0;
+      const draw=()=>{ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); if(hi) cx.drawImage(hi,MX*S,M*S,W*S,Math.ceil(hd.h*S)); cx.drawImage(im,MX*S,M*S+top,W*S,Math.ceil(h*S)); };
       draw(); if(i===0){ await new Promise(r=>setTimeout(r,120)); draw(); }   // سفاري أحياناً بيرسم الخط متأخر أول مرة
       pages.push({w:cv.width,h:cv.height,bytes:await canvasJpeg(cv,0.82)});
       if(onProg) onProg(i+1,cuts.length);
@@ -3502,7 +3504,36 @@ function ownerDocSection(o){
       '<button data-act="copyUnits" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 py-2 text-xs font-medium active:scale-[0.99]">'+icon("home",13)+' نسخ الوحدات والقيم</button>'+
     '</div></div>';
 }
+// ===== الكشف الإجمالي حسب الكمبوند: كل كمبوند يبدأ صفحة جديدة، والخارج كله مجموعة واحدة =====
+// بيعيد استخدام نفس حسابات «الكشف الإجمالي» لكل مجموعة، فالأرقام لازم تساوي الكشف العادي
+let _cmpG=null;
+const CMP_ORDER=["ميفيدا","بورتو","فيلدج","الخارج"];
+function cmpParts(){ const g=compGroups(), cur0=state.compounds, cs=compoundSet(), out=[];
+  try{ CMP_ORDER.forEach(k=>{ const l=g[k].filter(c=>cs.has(c)); if(!l.length) return;
+      state.compounds=new Set(l); const data=buildReport(); if(!data.length) return;
+      _cmpG=k; const doc=new DOMParser().parseFromString(printReport("sum",true),"text/html");
+      const units=new Set(); data.forEach(o=>o.rows.forEach(x=>units.add(x.u.code)));
+      out.push({k,owners:data.length,units:units.size,total:data.reduce((t,o)=>t+o.subtotal,0),rows:doc.querySelector(".smt tbody").innerHTML.replace(/<a href=.#own\d+.>(.*?)<\/a>/g,"$1")}); });
+  } finally { _cmpG=null; state.compounds=cur0; }
+  return out; }
+const CMP_CSS=".cbx{display:flex;gap:8px;margin-bottom:12px}.cb{flex:1;border:1px solid #d6d3d1;border-radius:7px;padding:6px 10px}.cb .cl{font-size:10px;color:#57534e}.cb .cv{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.cb .cs{font-size:9px;color:#78716c}.smt .kcol{font-weight:700;white-space:nowrap}.smt thead .cg th{background:#57534e;color:#fff;font-size:12px;font-weight:700;padding:7px 10px}.smt thead .cg span{font-weight:400;font-size:10px}.sec.cmp{break-inside:auto;page-break-inside:auto}.cmp td,.cmp thead th{padding-left:5px;padding-right:5px}.cmp thead{display:table-header-group}.cmp tfoot{display:table-row-group}.cmp tr{break-inside:avoid}";
+function printByCompound(asHtml){
+  const parts=cmpParts(); if(!parts.length){alert("مفيش بيانات في المدة دي.");return;}
+  const ds=a=>String(a.d).padStart(2,"0")+"/"+String(a.m).padStart(2,"0")+"/"+a.y, r=state.report||{};
+  const rng=(r.from||r.to)?((r.from?ds(r.from):"البداية")+" — "+(r.to?ds(r.to):"النهاية")):"كل المستحقات";
+  const grand=parts.reduce((t,p)=>t+p.total,0);
+  const cnt=p=>ownersWord(p.owners)+" · "+p.units+" وحدة";
+  const top="<div class='totbar'><span>الإجمالي العام</span><span class='v'>"+fmt(grand)+" ج.م</span></div>"+
+    (parts.length>1?"<div class='cbx'>"+parts.map(p=>"<div class='cb'><div class='cl'>"+p.k+"</div><div class='cv'>"+fmt(p.total)+"</div><div class='cs'>"+cnt(p)+"</div></div>").join("")+"</div>":"");
+  const body=parts.map(p=>"<div class='sec cmp'><table class='smt rep' style='table-layout:fixed'><colgroup>"+(p.k==="الخارج"?[4,17,10,23,11.5,11.5,12,11]:[4,23,11,11,13,13,13,12]).map(w=>"<col style='width:"+w+"%'>").join("")+"</colgroup>"+
+    "<thead><tr class='cg'><th colspan='5'>"+p.k+" <span>· "+cnt(p)+"</span></th><th colspan='3' class='num'>"+fmt(p.total)+" ج.م</th></tr>"+
+    "<tr><th>#</th><th>المالك</th><th>كود الوحدة</th><th>الوحدة</th><th>الاستحقاق</th><th>مغطى حتى</th><th class='num'>الإيجار الشهري</th><th class='num'>الإجمالي</th></tr></thead>"+
+    "<tbody>"+p.rows+"</tbody><tfoot><tr class='gt'><td colspan='7'>إجمالي "+p.k+"</td><td class='num'>"+fmt(p.total)+"</td></tr></tfoot></table></div>").join("<div class='pgbrk'></div>");
+  const html=reportShell("الكشف الإجمالي حسب الكمبوند","المدة: "+rng,"<style>"+CMP_CSS+"</style>"+top+body);
+  if(asHtml) return html; openPrint(html);
+}
 function printReport(mode,asHtml){
+  if(mode==="cmp") return printByCompound(asHtml);
   const data=buildReport(); if(!data.length){alert("مفيش بيانات في المدة دي.");return;}
   const ds=a=>a?(String(a.d).padStart(2,"0")+"/"+String(a.m).padStart(2,"0")+"/"+a.y):"";
   const r=state.report; const rangeTxt=(r.from||r.to)?((r.from?ds(r.from):"البداية")+" — "+(r.to?ds(r.to):"النهاية")):"كل المستحقات";
@@ -3613,7 +3644,7 @@ function printReport(mode,asHtml){
     // تجميع كل دفعات الوحدة: عدد الشهور = مجموع شهور كل الدفعات (يشمل المتأخرات)، والاستحقاق = أقرب ميعاد
     const byUnit={}, order=[];
     g.rows.forEach(x=>{ const u=x.u; const k=u.code;
-      if(!byUnit[k]){ byUnit[k]={code:u.code,unit:[u.project,(norm(u.block)+norm(u.bldg)),u.apt].filter(Boolean).join(" "), due:x.p.dueDate, to:x.p.to, months:0, items:[]}; order.push(k); }
+      if(!byUnit[k]){ byUnit[k]={code:u.code,unit:[(_cmpG&&_cmpG!=="الخارج"&&(norm(u.bldg)||norm(u.block)||norm(u.apt)))?"":u.project,(norm(u.block)+norm(u.bldg)),u.apt].filter(Boolean).join(" "), due:x.p.dueDate, to:x.p.to, months:0, items:[]}; order.push(k); }
       const e=byUnit[k]; e.months+=x.p.months;
       // بنود الشهور: كل شهر بقيمته المتبقية (الجزئي منفصل بملحوظة)
       if(x.p.idxs) x.p.idxs.forEach(i=>{ const rem=effRem(u,i), due=effDue(u,i), pd=u.grid[i].paid||0;
@@ -3634,6 +3665,7 @@ function printReport(mode,asHtml){
       (g.part?"<div class='rpn' title='من "+fmt(g.due)+"'>جزئي · مدفوع "+fmt(g.paid)+"</div>":"")).join("")+"</div>").join("");
     sumRows+="<tr><td class='sq'><a href='#own"+seq+"'>"+seq+"</a></td>"+
       "<td class='onm'><a href='#own"+seq+"'>"+esc(g.ben?g.label:g.o.name)+"</a>"+(g.ben?" <span style='font-weight:400;font-size:8.5px;color:#78716c'>(مستفيد · "+ownersWord(g.groups.length)+")</span>":"")+"</td>"+
+      (_cmpG?"<td class='kcol'>"+lines.map(l=>"<div class='ul'"+hs(l)+"><bdi dir='ltr'>"+esc(l.code)+"</bdi></div>").join("")+"</td>":"")+
       "<td class='ucol'>"+unitCell+"</td>"+
       "<td class='dcol'>"+dueCell+"</td>"+
       "<td class='dcol'>"+toCell+"</td>"+
@@ -4838,7 +4870,7 @@ let _updCheckAt=0;
 async function checkUpdate(){
   if(location.protocol.indexOf("http")!==0) return; const now=Date.now(); if(now-_updCheckAt<120000) return; _updCheckAt=now;
   try{ const r=await fetch(location.pathname+"?v="+now,{cache:"no-store"}); if(!r.ok) return; const t=await r.text();
-    const mm=t.match(/const BUILD="([^"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; bgRender(); } }catch(e){}
+    const mm=t.match(/const BUILD="2026-12-24 17:20"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; bgRender(); } }catch(e){}
 }
 checkUpdate(); document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") checkUpdate(); });
 // نسخة احتياطية تلقائية أسبوعية — تنزّل لوحدها من غير ما تفتكر
