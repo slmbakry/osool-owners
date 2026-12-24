@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-24 17:25";
+const BUILD="2026-12-24 17:35";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -3507,7 +3507,7 @@ function ownerDocSection(o){
 // ===== الكشف الإجمالي حسب الكمبوند: كل كمبوند يبدأ صفحة جديدة، والخارج كله مجموعة واحدة =====
 // بيعيد استخدام نفس حسابات «الكشف الإجمالي» لكل مجموعة، فالأرقام لازم تساوي الكشف العادي
 let _cmpG=null;
-const CMP_ORDER=["ميفيدا","بورتو","فيلدج","الخارج"];
+const CMP_ORDER=["ميفيدا","الخارج","بورتو","فيلدج"];
 function cmpParts(){ const g=compGroups(), cur0=state.compounds, cs=compoundSet(), out=[];
   try{ CMP_ORDER.forEach(k=>{ const l=g[k].filter(c=>cs.has(c)); if(!l.length) return;
       state.compounds=new Set(l); const data=buildReport(); if(!data.length) return;
@@ -3516,20 +3516,16 @@ function cmpParts(){ const g=compGroups(), cur0=state.compounds, cs=compoundSet(
       out.push({k,owners:data.length,units:units.size,total:data.reduce((t,o)=>t+o.subtotal,0),rows:doc.querySelector(".smt tbody").innerHTML.replace(/<a href=.#own\d+.>(.*?)<\/a>/g,"$1")}); });
   } finally { _cmpG=null; state.compounds=cur0; }
   return out; }
-const CMP_CSS=".cbx{display:flex;gap:8px;margin-bottom:12px}.cb{flex:1;border:1px solid #d6d3d1;border-radius:7px;padding:6px 10px}.cb .cl{font-size:10px;color:#57534e}.cb .cv{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.cb .cs{font-size:9px;color:#78716c}.smt .kcol{font-weight:700;white-space:nowrap}.smt thead .cg th{background:#57534e;color:#fff;font-size:12px;font-weight:700;padding:7px 10px}.smt thead .cg span{font-weight:400;font-size:10px}.sec.cmp{break-inside:auto;page-break-inside:auto}.cmp td,.cmp thead th{padding-left:5px;padding-right:5px}.cmp thead{display:table-header-group}.cmp tfoot{display:table-row-group}.cmp tr{break-inside:avoid}";
+const CMP_CSS=".smt .kcol{font-weight:700;white-space:nowrap}.smt thead .cg th{background:#57534e;color:#fff;font-size:16px;font-weight:700;padding:7px 10px;text-align:center}.sec.cmp{break-inside:auto;page-break-inside:auto}.cmp td,.cmp thead th{padding-left:5px;padding-right:5px}.cmp tbody td{padding-top:2.5px;padding-bottom:2.5px}.cmp thead{display:table-header-group}.cmp tfoot{display:table-row-group}.cmp tr{break-inside:avoid}";
 function printByCompound(asHtml){
   const parts=cmpParts(); if(!parts.length){alert("مفيش بيانات في المدة دي.");return;}
   const ds=a=>String(a.d).padStart(2,"0")+"/"+String(a.m).padStart(2,"0")+"/"+a.y, r=state.report||{};
   const rng=(r.from||r.to)?((r.from?ds(r.from):"البداية")+" — "+(r.to?ds(r.to):"النهاية")):"كل المستحقات";
-  const grand=parts.reduce((t,p)=>t+p.total,0);
-  const cnt=p=>ownersWord(p.owners)+" · "+p.units+" وحدة";
-  const top="<div class='totbar'><span>الإجمالي العام</span><span class='v'>"+fmt(grand)+" ج.م</span></div>"+
-    (parts.length>1?"<div class='cbx'>"+parts.map(p=>"<div class='cb'><div class='cl'>"+p.k+"</div><div class='cv'>"+fmt(p.total)+"</div><div class='cs'>"+cnt(p)+"</div></div>").join("")+"</div>":"");
   const body=parts.map(p=>"<div class='sec cmp'><table class='smt rep' style='table-layout:fixed'><colgroup>"+(p.k==="الخارج"?[4,17,10,23,11.5,11.5,12,11]:[4,23,11,11,13,13,13,12]).map(w=>"<col style='width:"+w+"%'>").join("")+"</colgroup>"+
-    "<thead><tr class='cg'><th colspan='5'>"+p.k+" <span>· "+cnt(p)+"</span></th><th colspan='3' class='num'>"+fmt(p.total)+" ج.م</th></tr>"+
+    "<thead><tr class='cg'><th colspan='8'>"+p.k+"</th></tr>"+
     "<tr><th>#</th><th>المالك</th><th>كود الوحدة</th><th>الوحدة</th><th>الاستحقاق</th><th>مغطى حتى</th><th class='num'>الإيجار الشهري</th><th class='num'>الإجمالي</th></tr></thead>"+
     "<tbody>"+p.rows+"</tbody><tfoot><tr class='gt'><td colspan='7'>إجمالي "+p.k+"</td><td class='num'>"+fmt(p.total)+"</td></tr></tfoot></table></div>").join("<div class='pgbrk'></div>");
-  const html=reportShell("الكشف الإجمالي حسب الكمبوند","المدة: "+rng,"<style>"+CMP_CSS+"</style>"+top+body);
+  const html=reportShell("الكشف الإجمالي حسب الكمبوند","المدة: "+rng,"<style>"+CMP_CSS+"</style>"+body);
   if(asHtml) return html; openPrint(html);
 }
 function printReport(mode,asHtml){
