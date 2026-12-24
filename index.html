@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-24 17:20";
+const BUILD="2026-12-24 17:25";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -4870,7 +4870,7 @@ let _updCheckAt=0;
 async function checkUpdate(){
   if(location.protocol.indexOf("http")!==0) return; const now=Date.now(); if(now-_updCheckAt<120000) return; _updCheckAt=now;
   try{ const r=await fetch(location.pathname+"?v="+now,{cache:"no-store"}); if(!r.ok) return; const t=await r.text();
-    const mm=t.match(/const BUILD="2026-12-24 17:20"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; bgRender(); } }catch(e){}
+    const mm=t.match(/const BUILD="([^"]+)"/); if(mm && mm[1]!==BUILD && !state.updateAvail){ state.updateAvail=mm[1]; bgRender(); } }catch(e){}
 }
 checkUpdate(); document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") checkUpdate(); });
 // نسخة احتياطية تلقائية أسبوعية — تنزّل لوحدها من غير ما تفتكر
