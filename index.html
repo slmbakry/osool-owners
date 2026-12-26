@@ -240,8 +240,15 @@ function settledLooksShifted(u){
 // وحدات مفيش ليها أي قسط مسجّل أصلاً — الأداة معماها عنها تمامًا
 // بانر الوحدات اللي مفيش ليها أي إيجار مسجّل
 // نتايج بحث مطابقة بس من غير استحقاق في المدة المعروضة
+// مالك برّه المدة المختارة بنفس شكل المالك العادي: القسط الجاي لكل وحدة من وحداته
+function outGroup(o){
+  const rows=[]; o.units.forEach(u=>{ if(!unitVisible(u)||unitExcluded(u)) return; const p=unitDuePayments(u)[0]; if(p) rows.push({u,p}); });
+  if(!rows.length) return null; rows.sort((a,b)=>ymdToUTC(a.p.dueDate)-ymdToUTC(b.p.dueDate)||codeCmp(a.u.code,b.u.code));
+  return {o,rows,subtotal:rows.reduce((t,x)=>t+x.p.amount,0),earliest:rows[0].p.dueDate,out:true};
+}
 function searchFallbackHTML(m,data){
   const q=lc(m.q); if(!q) return "";
+  const inData={}; (data||[]).forEach(g=>inData[g.o.key]=1); const cards=[];
   const qDigits=String(m.q||"").replace(/\D/g,""); const qPhone=egPhone(m.q);
   const shown={}; (data||[]).forEach(g=>g.rows.forEach(x=>shown[x.u.code]=1));   // بالوحدة مش بالمالك: مالك ظاهر بوحدة وليه وحدة تانية برّه المدة
   const hits=[];
@@ -250,6 +257,7 @@ function searchFallbackHTML(m,data){
       || (qDigits && ((qPhone.length>=5 && egPhone(o.phone).indexOf(qPhone)!==-1) || String(o.benAcc||"").indexOf(qDigits)!==-1));
     const unitHits=o.units.filter(u=>unitVisible(u)&&(lc(u.code).indexOf(q)!==-1||lc(u.apt).indexOf(q)!==-1||lc(u.project).indexOf(q)!==-1));
     if(!nameHit && !unitHits.length) return;
+    if(!inData[o.key]){ const g=outGroup(o); if(g && (nameHit||unitHits.some(u=>g.rows.some(x=>x.u===u)))){ cards.push(g); g.rows.forEach(x=>shown[x.u.code]=1); } }
     const units=(nameHit?o.units.filter(u=>unitVisible(u)):unitHits).filter(u=>!shown[u.code]);
     units.forEach(u=>{
       const anyReal=Object.keys(u.grid).some(k=>u.grid[k].due>0);
@@ -258,11 +266,13 @@ function searchFallbackHTML(m,data){
       hits.push({o,u,why,nextD:dp.length?dp[0].dueDate:null});
     });
   });
-  if(!hits.length) return "";
-  return '<div class="rounded-2xl border border-stone-300 bg-stone-50 p-3 mb-2.5">'+
-    '<div class="text-[11px] font-bold text-stone-700 mb-1.5">'+icon("search",12)+' مطابق للبحث بس من غير استحقاق في المدة دي ('+hits.length+')</div>'+
+  if(!hits.length&&!cards.length) return "";
+  cards.sort((a,b)=>ymdToUTC(a.earliest)-ymdToUTC(b.earliest));
+  const cardsH=cards.length?'<div class="flex items-center justify-between px-1 mt-3 mb-1.5 text-[12px] font-bold text-stone-600"><span>برّه المدة المختارة <span class="text-stone-400 font-normal">('+cards.length+')</span></span><span class="text-[11px] font-normal text-stone-400">القسط الجاي</span></div>'+cards.slice(0,40).map(g=>ownerCard(g,m)).join("")+(cards.length>40?'<div class="text-[10px] text-stone-400 mb-2">و'+(cards.length-40)+' كمان…</div>':''):"";
+  return cardsH+(!hits.length?"":'<div class="rounded-2xl border border-stone-300 bg-stone-50 p-3 mb-2.5">'+
+    '<div class="text-[11px] font-bold text-stone-700 mb-1.5">'+icon("search",12)+' وحدات مطابقة من غير استحقاق في المدة دي ('+hits.length+')</div>'+
     '<div class="space-y-1">'+hits.slice(0,40).map(h=>
-      '<button data-act="openUnit" data-code="'+esc(h.u.code)+'" data-from="main" class="w-full text-right rounded-lg bg-white border border-stone-200 px-2 py-1.5">'+
+      '<button data-act="openOwner" data-key="'+esc(h.o.key)+'" data-from="main" class="w-full text-right rounded-lg bg-white border border-stone-200 px-2 py-1.5">'+
         '<div class="flex items-center justify-between gap-2">'+
           '<span class="text-[11px] font-semibold text-stone-700 truncate">'+esc(h.o.name)+'</span>'+
           '<span class="text-[10px] font-mono text-stone-400 shrink-0">'+esc(h.u.code)+'</span>'+
@@ -272,7 +282,7 @@ function searchFallbackHTML(m,data){
           '<span class="text-[10px] shrink-0 '+(h.why==="مفيش إيجار مسجّل"?"text-orange-700 font-semibold":"text-stone-400")+'">'+esc(h.why)+(h.nextD?(" · "+fmtDate(h.nextD)):"")+'</span>'+
         '</div></button>').join("")+'</div>'+
     (hits.length>40?'<div class="text-[10px] text-stone-400 mt-1">و'+(hits.length-40)+' كمان…</div>':'')+
-  '</div>';
+  '</div>');
 }
 function blindBannerHTML(){
   const blind=blindUnits();
@@ -988,7 +998,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-26 16:00";
+const BUILD="2026-12-26 16:35";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1562,8 +1572,8 @@ function viewMain(){
   const range2=range+viewRow+moreBtn+morePanel;
   const collectM=m.collect?'<div class="lg:hidden flex items-center justify-between gap-2 mb-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5"><span class="text-[12px] font-bold text-emerald-800 inline-flex items-center gap-1.5">'+icon("banknote",14)+' وضع السداد</span><button data-act="toggleCollect" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-3 py-1 text-[11px] font-bold">'+icon("x",12)+'<span>إنهاء</span></button></div>':'';
   const toolbarS=toolbar.slice(0,-6)+collectM+search+'</div>';
-  if(!data.length){ const pOn=!!(state.pane&&isDesk()&&!m.collect&&paneValid(data)), bodyH=searchFallbackHTML(m,data)+
-    '<p class="text-center text-stone-400 py-12 text-sm">مفيش مستحقات '+(m.q?'مطابقة للبحث':'في المدة دي ضمن الفلتر')+'. 👌</p>'+metaFooter();
+  if(!data.length){ const pOn=!!(state.pane&&isDesk()&&!m.collect&&paneValid(data)), fbH=searchFallbackHTML(m,data), bodyH=fbH+(fbH?'':
+    '<p class="text-center text-stone-400 py-12 text-sm">مفيش مستحقات '+(m.q?'مطابقة للبحث':'في المدة دي ضمن الفلتر')+'. 👌</p>')+metaFooter();
     // مفيش مستحقات في المدة: اللوحة الجانبية لازم تفتح برضه للمالك أو الوحدة المختارة
     return toolbarS+filt+range2+head+alertsStripHTML()+(pOn?'<div class="lg:flex lg:gap-4 lg:items-start"><div class="lg:w-[46%] lg:flex-none min-w-0">'+bodyH+'</div>'+paneHTML(data,m)+'</div>':bodyH); }
   // وحدات فيها شهر قسطه صفر (قيمة ناقصة) — لازم تنبيه صريح
@@ -1805,7 +1815,7 @@ function paneHTML(data,m){
     return paneWrap('<div class="rounded-2xl bg-stone-50 border border-stone-200 p-3">'+h+'</div>');
   }
   const o=state.owners.find(x=>x.key===p.key);
-  let g=data.find(x=>x.o.key===o.key)||buildReport().find(x=>x.o.key===o.key)||null;
+  let g=data.find(x=>x.o.key===o.key)||buildReport().find(x=>x.o.key===o.key)||outGroup(o);
   const rows=g?g.rows:[]; const total=g?g.subtotal:0;
   const us=[]; rows.forEach(x=>{ if(us.indexOf(x.u)<0) us.push(x.u); });
   const stD=us.map(u=>settledOf(u)).filter(Boolean).sort((a,b)=>ymdToUTC(a)-ymdToUTC(b));
@@ -1814,10 +1824,10 @@ function paneHTML(data,m){
   const head='<div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-3">'+
     '<div class="min-w-0"><div class="font-bold text-[16px] truncate">'+esc(o.name)+'</div>'+
       '<div class="text-[11px] text-stone-500">'+(nU===1?"وحدة واحدة":nU+" وحدة")+(stD.length?' · مسدد حتى <b class="text-stone-700"><bdi dir="ltr">'+fmtDate(stD[0])+'</bdi></b>'+(stMixed?' (أقدم وحدة)':''):'')+(us.length?' · '+contractEndHTML(us):'')+'</div></div>'+
-    '<div class="flex items-center gap-2 shrink-0"><div class="text-left"><div class="text-[10px] text-stone-400">المطلوب تحويله</div><div class="text-[20px] font-bold tnum leading-tight">'+fmt(total)+cur()+'</div></div>'+
+    '<div class="flex items-center gap-2 shrink-0"><div class="text-left"><div class="text-[10px] text-stone-400">'+(g&&g.out?"القسط الجاي":"المطلوب تحويله")+'</div><div class="text-[20px] font-bold tnum leading-tight">'+fmt(total)+cur()+'</div></div>'+
       '<button data-act="paneClose" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 grid place-items-center" title="قفل">'+icon("x",15)+'</button></div></div>';
   const bank='<div class="p-3 grid grid-cols-2 gap-1.5 border-b border-stone-100">'+ownerBankFields(o)+'</div>';
-  const units=allUnitsBar(o.key,"كل وحدات المالك")+(rows.length?'<div class="px-4 pt-3 text-[12px] font-bold text-stone-600">الدفعات المستحقة</div><div class="divide-y divide-stone-100">'+unitRowsHTML(rows,m,o.key)+'</div>':
+  const units=allUnitsBar(o.key,"كل وحدات المالك")+(rows.length?'<div class="px-4 pt-3 text-[12px] font-bold text-stone-600">'+(g.out?"الدفعات الجاية":"الدفعات المستحقة")+'</div><div class="divide-y divide-stone-100">'+unitRowsHTML(rows,m,o.key)+'</div>':
     '<div class="px-4 py-6 text-center text-[12px] text-stone-400">مفيش مستحقات للمالك ده في المدة المختارة.</div>')+
     (function(){ const ot=o.units.filter(u=>unitVisible(u)&&us.indexOf(u)<0); if(!ot.length) return "";
       return '<div class="px-4 pt-3 pb-1 text-[12px] font-bold text-stone-600">'+(rows.length?"باقي الوحدات":"الوحدات")+'</div><div class="divide-y divide-stone-100">'+ot.map(u=>{ const st=settledOf(u);
