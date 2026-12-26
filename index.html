@@ -891,7 +891,7 @@ function groupPayModal(q){
         '<div><label class="block text-[11px] text-stone-500 mb-1">تاريخ السداد</label>'+
           '<input id="qp-date" type="date" value="'+ymdToInput(q.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/></div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">المصدر</label>'+
-          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+'</div>'+
+          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+srcBtn("Cheque")+'</div>'+
           (q.source==="Other"?'<input id="qp-other" value="'+esc(q.sourceOther||"")+'" placeholder="اكتب المصدر" class="w-full mt-1.5 rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/>':"")+
         '</div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">ملاحظات</label><input id="qp-note" value="'+esc(q.note||"")+'" placeholder="اختياري" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[13px]"/></div>'+
@@ -980,7 +980,7 @@ function removePayment(u,id){
   (arr[i].allocated||[]).forEach(a=>{const g=u.grid[a.idx]; if(g) g.paid=Math.max(0,g.paid-a.amt);});
   arr.splice(i,1);
   // remove auto-created forward months that no longer hold any payment
-  Object.keys(u.grid).map(Number).forEach(idx=>{const g=u.grid[idx]; if(g&&g.created&&g.paid<=0.0001) delete u.grid[idx];});
+  for(const idx of Object.keys(u.grid).map(Number).sort((a,b)=>b-a)){ const g=u.grid[idx]; if(g.created&&g.paid<=0.0001) delete u.grid[idx]; else if(g.due>0) break; }
   recomputeSettled(u);
 }
 
@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-26 14:20";
+const BUILD="2026-12-26 14:30";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1493,6 +1493,7 @@ function viewMain(){
     tBtn("toggleMore","layout",state.moreOpen?"إغلاق":"المزيد",state.moreOpen?"bg-stone-500 text-white border-stone-500":(moreBadge?"bg-white text-stone-700 border-stone-200":"bg-stone-50 text-stone-600 border-stone-200"),state.moreOpen?0:moreBadge)+
   '</div>'+
   (state.moreOpen?'<div class="hidden lg:grid grid-cols-5 gap-1.5 mt-1.5">'+
+    tBtn("openCheques","wallet","شيكات","bg-white text-stone-700 border-stone-200",chLate())+
     tBtn("openRenewals","rotate","تجديد عقود","bg-white text-stone-700 border-stone-200")+
     tBtn("nuOpen","plus","وحدة جديدة","bg-white text-stone-700 border-stone-200")+
     tBtn("rExcel","download","Excel","bg-emerald-50 text-emerald-800 border-emerald-200")+
@@ -1729,7 +1730,7 @@ function ownerCard(g,m){
   // سطر 3: مسدد حتى + الحالة (كلام ملوّن من غير برواز) + نسختين: بيانات التحويل وبيانات الوحدات
   const cpChip=(act,ck,label,extra)=>'<span data-act="'+act+'" data-key="'+esc(o.key)+'" '+(extra||'')+' role="button" class="shrink-0 inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold '+(state.copied===ck?'border-emerald-300 bg-emerald-50 text-emerald-700':'border-stone-200 text-stone-500')+'">'+icon(state.copied===ck?"check":"copy",10)+'<span class="max-[359px]:hidden">'+(state.copied===ck?' اتنسخ':' '+label)+'</span></span>';
   const settledRow='<div class="flex items-center justify-between gap-2 mt-1.5 text-[11.5px]">'+
-    '<span class="text-stone-500 truncate min-w-0" title="'+(stMixed?'مسدد حتى — أقدم وحدة':'مسدد حتى')+'">مسدد <b class="text-stone-800"><bdi dir="ltr">'+(stMin?fmtDate(stMin):"—")+'</bdi></b>'+(stMixed?'<span class="text-stone-400">*</span>':'')+'</span>'+
+    '<span class="text-stone-500 truncate min-w-0" title="'+(stMixed?'مسدد حتى — أقدم وحدة':'مسدد حتى')+'">مسدد <b class="text-stone-800"><bdi dir="ltr">'+(stMin?fmtDate(stMin):"—")+'</bdi></b>'+(stMixed?'<span class="text-stone-400">*</span>':'')+(stU.some(chHasOpen)?' <span class="text-[10px] text-stone-500">بشيك</span>':'')+'</span>'+
     '<span class="shrink-0 inline-flex items-center gap-1.5"><span class="font-semibold whitespace-nowrap '+tone.txt+'">'+dueLabel(dd)+'</span>'+
       (m.collect?"":cpChip("copyTr","tr:"+o.key,"تحويل",'data-ck="'+esc(o.key)+'"')+(isE?"":cpChip("allCopy","all:"+o.key,unitsWordShort(stU.length))))+
     '</span></div>';
@@ -1881,7 +1882,7 @@ function payEditModal(){
   const e=state.payEdit; if(!e) return ""; const f=findUnit(e.code); if(!f) return "";
   const info=[f.u.project,(norm(f.u.block)+norm(f.u.bldg)),f.u.apt].filter(Boolean).join(" ");
   const sb=v=>'<button data-act="peSrc" data-s="'+esc(v)+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(e.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+esc(SRC_AR[v]||v)+'</button>';
-  const known=["CIB OSOOL","Mr. Feras","Cash"];
+  const known=["CIB OSOOL","Mr. Feras","Cash",CH];
   return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" data-pe-backdrop="1">'+
     '<div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden">'+
       '<div class="px-4 py-3 border-b border-stone-100 flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm">تعديل الدفعة</div>'+
@@ -1892,14 +1893,15 @@ function payEditModal(){
           '<div><label class="block text-[11px] text-stone-500 mb-1">المبلغ</label><input id="pe-amt" value="'+Math.round(e.amount)+'" inputmode="numeric" dir="ltr" class="w-full rounded-xl border-2 border-stone-300 px-3 py-2 text-base font-bold tnum text-left"/></div>'+
           '<div><label class="block text-[11px] text-stone-500 mb-1">التاريخ</label><input id="pe-date" type="date" value="'+ymdToInput(e.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-sm"/></div>'+
         '</div>'+
-        '<div><label class="block text-[11px] text-stone-500 mb-1">اتدفع من</label><div class="flex gap-1.5">'+known.map(sb).join("")+(known.indexOf(e.source)<0&&e.source?sb(e.source):"")+'</div></div>'+
+        '<div><label class="block text-[11px] text-stone-500 mb-1">اتدفع من</label><div class="flex gap-1.5">'+known.map(sb).join("")+(known.indexOf(e.source)<0&&e.source?sb(e.source):"")+'</div></div>'+(e.source===CH?pePart(e.cheque||{}):"")+
         '<div><label class="block text-[11px] text-stone-500 mb-1">ملاحظة</label><input id="pe-note" value="'+esc(e.note||"")+'" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-sm"/></div>'+
         '<p class="text-[10.5px] text-stone-500">لو غيّرت المبلغ أو التاريخ، الأداة بتعيد توزيع الدفعة على الشهور لوحدها.</p>'+
         '<div class="grid grid-cols-2 gap-2"><button data-act="peSave" class="rounded-2xl bg-stone-600 text-white py-2.5 font-bold text-sm">حفظ</button><button data-act="peClose" class="rounded-2xl border border-stone-300 py-2.5 font-semibold text-sm text-stone-600">إلغاء</button></div>'+
       '</div></div></div>';
 }
 function peSync(){ const e=state.payEdit; if(!e) return; const a=document.getElementById("pe-amt"), d=document.getElementById("pe-date"), n=document.getElementById("pe-note");
-  if(a) e.amount=parseFloat(String(a.value).replace(/[^\d.]/g,""))||0; if(d&&d.value) e.date=inputToYmd(d.value); if(n) e.note=n.value; }
+  if(a) e.amount=parseFloat(String(a.value).replace(/[^\d.]/g,""))||0; if(d&&d.value) e.date=inputToYmd(d.value); if(n) e.note=n.value;
+  const G=id=>document.getElementById(id); if(G("pe-chno")){ const c=e.cheque=Object.assign({},e.cheque); c.no=norm(G("pe-chno").value); c.bank=norm(G("pe-chbank").value); c.to=norm(G("pe-chto").value); if(G("pe-chdt").value) c.date=inputToYmd(G("pe-chdt").value); } }
 // ===== خيارات الطباعة: التقرير الكامل / الكشف الإجمالي فقط / الكشف التفصيلي فقط =====
 // كشف المستفيد المعزول مالوش كشف إجمالي، فبيتطبع على طول من غير سؤال
 function pdfChoiceNeeded(){ const r=state.report; if(!r) return false; let data; try{ data=buildReport(); }catch(e){ return false; }
@@ -2144,6 +2146,7 @@ function increaseAlertHTML(u){
 // ===== نافذة السداد المباشر =====
 function quickPayModal(){
   const q=state.quickPay; if(!q) return "";
+  if(q.source===CH) return chPayModal(q);
   if(q.group) return groupPayModal(q);
   const f=findUnit(q.code); if(!f) return "";
   const u=f.u, o=f.o;
@@ -2180,7 +2183,7 @@ function quickPayModal(){
         '<div><label class="block text-[11px] text-stone-500 mb-1">تاريخ السداد</label>'+
           '<input id="qp-date" type="date" value="'+ymdToInput(q.date)+'" dir="ltr" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/></div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">المصدر</label>'+
-          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+'</div>'+
+          '<div class="flex gap-1.5">'+srcBtn("CIB OSOOL")+srcBtn("Mr. Feras")+srcBtn("Cash")+srcBtn("Cheque")+'</div>'+
           (q.source==="Other"?'<input id="qp-other" value="'+esc(q.sourceOther||"")+'" placeholder="اكتب المصدر" class="w-full mt-1.5 rounded-xl border border-stone-300 px-2 py-2 text-[12px]"/>':"")+
         '</div>'+
         '<div><label class="block text-[11px] text-stone-500 mb-1">ملاحظات</label><input id="qp-note" value="'+esc(q.note||"")+'" placeholder="اختياري" class="w-full rounded-xl border border-stone-300 px-2 py-2 text-[13px]"/></div>'+
@@ -2208,7 +2211,7 @@ function collectionBar(m){
       '<button data-act="bulkConfirm" class="flex-1 rounded-xl bg-emerald-600 text-white py-2.5 font-bold text-sm flex items-center justify-center gap-1.5">'+icon("check",16)+' تأكيد (<span id="bulkCount">0</span>) · <span id="bulkTotal" class="tnum">0</span> ج.م</button></div>'+
   '</div></div></div>';
 }
-function qpSync(){ const q=state.quickPay; if(!q)return;
+function qpSync(){ const q=state.quickPay; if(!q)return; chSync();
   const a=document.getElementById("qp-amt"); if(a) q.amount=parseFloat(String(a.value).replace(/[^\d.]/g,""))||0;
   const d=document.getElementById("qp-date"); if(d&&d.value) q.date=inputToYmd(d.value);
   const o=document.getElementById("qp-other"); if(o) q.sourceOther=o.value; const n=document.getElementById("qp-note"); if(n) q.note=n.value; }
@@ -2642,7 +2645,7 @@ function viewUnit(){
     '<div class="grid grid-cols-2 gap-2 mt-3 text-sm">'+
       infoCell("يدفع كل",u.payEvery+" شهر")+
       infoCell("نهاية العقد",fmtDate(u.contractEnd))+
-      infoCell("مسدد حتى",fmtDate(u.settled))+
+      infoCell(chHasOpen(u)?"مسدد حتى (بشيك)":"مسدد حتى",fmtDate(u.settled))+
       infoCell("آخر سداد",fmtDate(u.lastPay))+
     '</div>'+calNoteCore(u)+
     (sug?'<div class="mt-3 rounded-2xl bg-stone-600 text-white p-3.5">'+
@@ -2680,21 +2683,21 @@ function viewUnit(){
     '</table></div>';
   const pays=(u.payments||[]).slice().sort((a,b)=>ymdToUTC(b.date)-ymdToUTC(a.date));
   const srcCls={"CIB OSOOL":"bg-stone-50 text-stone-700 border-stone-200","Mr. Feras":"bg-stone-50 text-stone-700 border-stone-200","Cash":"bg-emerald-50 text-emerald-700 border-emerald-200","Other":"bg-stone-100 text-stone-600 border-stone-200"};
-  const paysLog = pays.length? '<div class="mt-3 rounded-2xl border border-stone-200 bg-white overflow-hidden">'+
+  const paysLog = (pays.length||(u.badCheques||[]).length)? '<div class="mt-3 rounded-2xl border border-stone-200 bg-white overflow-hidden">'+
     '<div class="px-4 py-2.5 border-b border-stone-100 text-sm font-semibold text-stone-600 flex items-center gap-1.5">'+icon("receipt",14)+' سجل الدفعات <span class="text-stone-400 font-normal">('+pays.length+')</span></div>'+
     '<div class="divide-y divide-stone-50">'+pays.map(p=>{
       const cov=(p.allocated||[]).map(a=>monLabel(a.idx)).join("، ");
       const cls=srcCls[p.source]||srcCls.Other;
       return '<div class="flex items-center gap-3 px-4 py-2.5">'+
         '<div class="flex-1 min-w-0"><div class="flex items-center gap-2"><span class="font-bold tnum text-sm">'+fmt(p.amount)+'</span>'+
-          '<span class="inline-flex items-center text-[10px] font-medium border rounded-full px-1.5 py-0.5 '+cls+'">'+esc(SRC_AR[p.source]||p.source||"-")+'</span></div>'+
-          '<div class="text-[11px] text-stone-500 mt-0.5">'+fmtDate(p.date)+(cov?' · '+esc(cov):"")+(p.leftover?' · فائض '+fmt(p.leftover):"")+'</div>'+(p.note?noteBox(p.note):"")+'</div>'+
+          '<span class="inline-flex items-center text-[10px] font-medium border rounded-full px-1.5 py-0.5 '+cls+'">'+esc(SRC_AR[p.source]||p.source||"-")+'</span>'+(p.cheque?chPill(p.cheque.st==="paid"?"paid":"open"):"")+'</div>'+
+          '<div class="text-[11px] text-stone-500 mt-0.5">'+fmtDate(p.date)+(cov?' · '+esc(cov):"")+(p.leftover?' · فائض '+fmt(p.leftover):"")+'</div>'+(p.cheque?chLine(p.cheque):"")+(p.note?noteBox(p.note):"")+'</div>'+
         '<button data-act="editPay" data-code="'+esc(u.code)+'" data-id="'+esc(p.id)+'" title="تعديل الدفعة" class="shrink-0 grid place-items-center w-7 h-7 rounded-lg bg-stone-100 text-stone-500 hover:text-stone-800">'+icon("edit",13)+'</button>'+
         '<button data-act="delPay" data-code="'+esc(u.code)+'" data-id="'+esc(p.id)+'" class="shrink-0 grid place-items-center w-7 h-7 rounded-lg bg-stone-100 text-stone-400 hover:text-red-600">'+icon("trash",13)+'</button>'+
       '</div>';
-    }).join("")+'</div></div>':"";
+    }).join("")+chBadRows(u)+'</div></div>':"";
   return '<div class="flex items-center justify-between mb-2">'+
-      '<button data-act="back" data-to="'+(["owner","notes","owners","comp","renewals"].indexOf(state.unitBack)>-1?state.unitBack:"main")+'" class="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600">'+icon("arrowRight",16)+' رجوع</button>'+
+      '<button data-act="back" data-to="'+(["owner","notes","owners","comp","renewals","cheques"].indexOf(state.unitBack)>-1?state.unitBack:"main")+'" class="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600">'+icon("arrowRight",16)+' رجوع</button>'+
       '<span class="inline-flex items-center gap-1.5"><button data-act="rnOpen" data-code="'+esc(u.code)+'" class="inline-flex items-center gap-1.5 text-sm font-bold text-white bg-stone-500 rounded-lg px-3 py-1.5">'+icon("rotate",14)+' تجديد العقد</button>'+
       '<button data-act="editUnit" class="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 border border-emerald-200 bg-emerald-50 rounded-lg px-3 py-1.5">'+icon("edit",15)+' تعديل</button></span>'+
     '</div>'+
@@ -2946,6 +2949,138 @@ function saveNewUnit(n){
   o.units.push(u); if(state.compounds) state.compounds.add(u.project); state.banks=null; state._bankNames=null;
   return {o,u};
 }
+// ============================ السداد بالشيكات ============================
+// الشيك دفعة عادية (بيحرّك «مسدد حتى» يوم التسليم) ومعاها p.cheque={cid,no,bank,date,to,st:"open"|"paid",at}
+// شيك واحد لأكتر من وحدة = نفس cid على كذا دفعة · المرتجع: الدفعة بتتشال من الشهور ويتسجّل في u.badCheques
+const CH="Cheque";
+const chHasOpen=u=>(u.payments||[]).some(p=>p.cheque&&p.cheque.st!=="paid");
+function allCheques(){ const m={}; const add=(k,c,st,o,u,p,amt)=>{ const g=m[k]||(m[k]={cid:c.cid,no:c.no,bank:c.bank,date:c.date,to:c.to,st,amount:0,parts:[]}); g.amount+=amt; g.parts.push({o,u,p}); };
+  state.owners.forEach(o=>o.units.forEach(u=>{ (u.payments||[]).forEach(p=>{ if(p.cheque) add("a"+p.cheque.cid,p.cheque,p.cheque.st==="paid"?"paid":"open",o,u,p,p.amount); }); (u.badCheques||[]).forEach(b=>add("b"+b.cid+b.at,b,"bad",o,u,b,b.amount)); }));
+  return Object.keys(m).map(k=>Object.assign(m[k],{key:k})); }
+const chRange=(a,b)=>'من '+dB(a)+' لـ '+dB(b);
+function chNext(no){ const m=/^(.*?)(\d+)$/.exec(String(no||"").trim()); if(!m) return ""; const n=(BigInt(m[2])+1n).toString(); return m[1]+n.padStart(m[2].length,"0"); }
+function chLastBank(){ let b="",t=0; allCheques().forEach(c=>c.parts.forEach(x=>{ const a=(x.p.cheque&&x.p.cheque.at)||x.p.at||0; if(a>=t&&c.bank){ t=a; b=c.bank; } })); return b; }
+const chBanks=()=>Array.from(new Set(allCheques().map(c=>norm(c.bank)).filter(Boolean)));
+function chUnits(q){ if(q.group) return groupUnits(q.gkey,q.months).map(x=>({o:x.o,u:x.u})); const f=findUnit(q.code); return f?[f]:[]; }
+function chInit(q){ const us=chUnits(q), o=us.length?us[0].o:null; q.chq={bank:chLastBank(),to:o?benLabel(o):"",list:[{no:"",date:null,amount:null}]}; }
+// بنجرّب الشيكات على نسخة من الوحدة عشان نعرف كل شيك بيغطي أنهي شهور — من غير ما نلمس الأصل
+function chSim(q){ const us=chUnits(q), T=todayYmd(), cl=us.map(x=>JSON.parse(JSON.stringify(x.u,(k,v)=>k==="_c"||k==="_oldRent"?undefined:v)));
+  let prev=""; return q.chq.list.map(c=>{ let from=null,to=null,sum=0,left=0,after=false; const parts=[];
+    cl.forEach((u,i)=>{ const b=unitMonthsBreakdown(u,q.months), amt=(!q.group&&c.amount!=null)?Math.round(c.amount):Math.round(b.total); if(!(amt>0)) return;
+      recordPayment(u,amt,T,CH,""); const p=u.payments[u.payments.length-1], ix=(p.allocated||[]).filter(a=>!a.inc).map(a=>a.idx), an=unitAnchor(u)||{day:1,month:1};
+      if(ix.length){ const f=periodStart(an,Math.min.apply(null,ix)), e=periodEndU(u,an,Math.max.apply(null,ix)); if(!from||ymdToUTC(f)<ymdToUTC(from)) from=f; if(!to||ymdToUTC(e)>ymdToUTC(to)) to=e; if(u.contractEnd&&ymdToUTC(f)>ymdToUTC(snapMonthEnd(u.contractEnd))) after=true; }
+      left+=p.leftover||0; sum+=amt; parts.push({o:us[i].o,u:us[i].u,amt}); });
+    const auto=from?(ymdToUTC(from)<ymdToUTC(T)?T:from):T;
+    const no=c.no!==""&&c.noSet?c.no:(c.noSet?"":chNext(prev)); prev=no;
+    return {no,date:c.date||auto,amount:sum,from,to,left,after,parts}; }); }
+const chLbl=(t,h)=>'<div class="min-w-0"><label class="block text-[11px] text-stone-500 mb-1">'+t+'</label>'+h+'</div>';
+const chIn=(id,v,x)=>'<input id="'+id+'" value="'+esc(v==null?"":String(v))+'" '+(x||"")+' class="w-full min-w-0 rounded-xl border border-stone-300 bg-white px-2 py-2 text-[13px]"/>';
+const chPer=(q,s0)=>s0.from?(s0.parts.length>1?monthsWord(q.months)+' لكل وحدة':chRange(s0.from,s0.to))+(s0.after?'<div class="text-orange-700">بعد نهاية العقد</div>':'')+(s0.left>0?'<div class="text-orange-700">فيه '+fmt(s0.left)+' زيادة عن المستحق</div>':''):"—";
+const chTot=S=>'<span class="text-stone-500">'+chWord(S.length)+'</span><b class="tnum">'+fmt(S.reduce((t,x)=>t+x.amount,0))+' ج.م</b>';
+const chWord=n=>n===1?"شيك واحد":n===2?"شيكين":n<=10?n+" شيكات":n+" شيك";
+function chPayModal(q){
+  if(!q.chq) chInit(q); const us=chUnits(q); if(!us.length) return "";
+  const f=us[0], S=chSim(q), n=S.length, h=q.chq;
+  const gaps=q.group?groupGaps(q.gkey,q.months).map(x=>({u:x.u,idx:x.idx})):payBlockGaps(f.u,q.months).map(i=>({u:f.u,idx:i})).slice(0,1);
+  const lock=gaps.length?" opacity-40 pointer-events-none":"", b=q.group?null:unitMonthsBreakdown(f.u,q.months);
+  const src=v=>'<button data-act="qpSrc" data-s="'+v+'" class="flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold '+(q.source===v?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+SRC_AR[v]+'</button>';
+  const cards=S.map((s0,i)=>'<div class="rounded-2xl border border-stone-200 bg-stone-50 p-2.5"><div class="flex items-center justify-between mb-1.5"><span class="text-[12px] font-bold text-stone-700">'+(n>1?"شيك "+(i+1):"الشيك")+'</span>'+(n>1?'<button data-act="chDel" data-i="'+i+'" title="شيل الشيك" class="w-7 h-7 grid place-items-center rounded-lg text-stone-400">'+icon("x",14)+'</button>':"")+'</div>'+
+      '<div class="grid grid-cols-2 gap-1.5">'+chLbl("رقم الشيك",chIn("ch-no-"+i,s0.no,'dir="ltr" inputmode="numeric" autocomplete="off"'))+chLbl("تاريخ الشيك",chIn("ch-dt-"+i,ymdToInput(s0.date),'type="date" dir="ltr"'))+
+        chLbl("المبلغ",q.group?'<div id="ch-am-'+i+'" class="py-2 text-[14px] font-bold tnum">'+fmt(s0.amount)+'</div>':chIn("ch-am-"+i,s0.amount||"",'dir="ltr" inputmode="numeric"'))+chLbl("بيغطي",'<div id="ch-pr-'+i+'" class="text-[11px] text-stone-600 leading-snug pt-0.5">'+chPer(q,s0)+'</div>')+'</div></div>').join("");
+  return '<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" data-qp-backdrop="1"><div class="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl" data-qp-panel="1">'+
+    '<div class="px-4 py-3 border-b border-stone-100 flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">'+(q.group?esc(f.o.name):'<bdi dir="ltr">'+esc(unitTitle(f.u))+'</bdi>')+'</div><div class="text-[10px] text-stone-400 truncate">'+(q.group?unitsWord(us.length)+': <bdi dir="ltr">'+us.map(x=>esc(x.u.code)).join(", ")+'</bdi>':esc(f.o.name)+' · <span class="font-mono">'+esc(f.u.code)+'</span>')+'</div></div>'+
+      '<button data-act="qpClose" class="w-8 h-8 shrink-0 rounded-full bg-stone-100 text-stone-500 text-lg leading-none">×</button></div>'+
+    (gaps.length?'<div class="px-4 pt-3 space-y-2">'+gaps.map(x=>gapGuardHTML(x.u,x.idx,unitTitle(x.u))).join("")+'</div>':"")+
+    '<div class="p-4 space-y-3'+lock+'">'+
+      chLbl("المصدر",'<div class="flex gap-1.5">'+["CIB OSOOL","Mr. Feras","Cash",CH].map(src).join("")+'</div>')+
+      '<div class="grid grid-cols-2 gap-1.5">'+chLbl("بنك الشيك",chIn("ch-bank",h.bank,'list="ch-banks" autocomplete="off"')+'<datalist id="ch-banks">'+chBanks().map(x=>'<option value="'+esc(x)+'"></option>').join("")+'</datalist>')+chLbl("تاريخ التسليم",chIn("qp-date",ymdToInput(q.date),'type="date" dir="ltr"'))+'</div>'+
+      chLbl("باسم",chIn("ch-to",h.to))+
+      '<div class="flex items-center justify-between gap-2"><span class="text-[12px] text-stone-600">كل شيك عن</span><span class="inline-flex items-center gap-2"><button data-act="qpM" data-d="-1" class="w-9 h-9 rounded-xl border border-stone-300 bg-white text-lg font-bold">−</button><b class="text-[13px] min-w-[64px] text-center">'+monthsWord(q.months)+'</b><button data-act="qpM" data-d="1" class="w-9 h-9 rounded-xl border border-stone-300 bg-white text-lg font-bold">+</button></span></div>'+
+      ((b&&b.inc&&b.inc.total>0)?'<label class="flex items-center justify-between gap-2 rounded-xl border border-orange-300 bg-orange-50 px-2.5 py-2 text-[11px] font-semibold text-orange-900"><span class="inline-flex items-center gap-1.5"><input type="checkbox" class="inc-inc w-4 h-4 accent-orange-600" data-code="'+esc(f.u.code)+'"'+(f.u.incInclude?" checked":"")+'/> ضمّ فرق الزيادة</span><span class="tnum">+'+fmt(b.inc.total)+'</span></label>':"")+
+      cards+'<button data-act="chAdd" class="w-full rounded-xl border border-dashed border-stone-300 py-2 text-[12px] font-semibold text-stone-600">+ شيك تاني</button>'+
+      '<div id="ch-tot" class="flex items-center justify-between text-[12.5px]">'+chTot(S)+'</div>'+
+      chLbl("ملاحظات",chIn("qp-note",q.note||"",'placeholder="اختياري"'))+
+      '<div id="ch-err" class="text-[12px] text-red-700">'+esc(q.err||"")+'</div></div>'+
+    '<div class="p-4 pt-0 flex gap-2"><button data-act="qpClose" class="flex-1 rounded-2xl border border-stone-300 bg-white py-3 text-sm font-semibold text-stone-600">إلغاء</button><button data-act="qpConfirm"'+(gaps.length?" disabled":"")+' class="flex-1 rounded-2xl py-3 text-sm font-bold text-white '+(gaps.length?"bg-stone-300 pointer-events-none":"bg-emerald-600")+'">'+(n>1?"حفظ الشيكات":"حفظ الشيك")+'</button></div></div></div>';
+}
+function chSync(){ const q=state.quickPay; if(!q||q.source!==CH||!q.chq) return; const g=id=>document.getElementById(id);
+  const b=g("ch-bank"), t=g("ch-to"); if(b) q.chq.bank=b.value; if(t) q.chq.to=t.value; }
+function chInput(el){ const q=state.quickPay; if(!q||q.source!==CH||!q.chq||!el.id) return; const m=/^ch-(no|dt|am)-(\d+)$/.exec(el.id);
+  if(m){ const c=q.chq.list[+m[2]]; if(!c) return; if(m[1]==="no"){ c.no=el.value.trim(); c.noSet=true; } else if(m[1]==="dt"){ if(el.value) c.date=inputToYmd(el.value); } else c.amount=moneyIn(el.value); }
+  chSync(); if(q.err){ q.err=""; const e=document.getElementById("ch-err"); if(e) e.textContent=""; }
+  if(!m) return; const S=chSim(q), set=(id,v)=>{ const e=document.getElementById(id); if(e&&e!==document.activeElement&&e.value!==v) e.value=v; };
+  S.forEach((s0,i)=>{ set("ch-no-"+i,s0.no); set("ch-dt-"+i,ymdToInput(s0.date)); const p=document.getElementById("ch-pr-"+i); if(p) p.innerHTML=chPer(q,s0); if(!q.group) set("ch-am-"+i,s0.amount?String(s0.amount):""); });
+  const tt=document.getElementById("ch-tot"); if(tt) tt.innerHTML=chTot(S); }
+function chRender(bottom){ const a=document.querySelector("[data-qp-panel]"), y=a?a.scrollTop:0; render(); const b=document.querySelector("[data-qp-panel]"); if(b) b.scrollTop=bottom?b.scrollHeight:y; }
+function chCheck(list,bank,skip){ if(!norm(bank)) return "اكتب بنك الشيك."; const seen={};
+  for(let i=0;i<list.length;i++){ const c=list[i], nm=list.length>1?" في شيك "+(i+1):""; if(!norm(c.no)) return "اكتب رقم الشيك"+nm+"."; if(!c.date) return "اكتب تاريخ الشيك"+nm+"."; if(!(c.amount>0)) return "اكتب مبلغ صحيح"+nm+"."; if(seen[c.no]) return "رقم "+c.no+" مكتوب مرتين."; seen[c.no]=1;
+    const d=allCheques().find(x=>x.st!=="bad"&&x.cid!==skip&&norm(x.no)===norm(c.no)&&norm(x.bank).toLowerCase()===norm(bank).toLowerCase()); if(d) return "شيك "+c.no+" متسجّل قبل كده على وحدة "+d.parts[0].u.code+"."; }
+  return ""; }
+function chSave(){ const q=state.quickPay; qpSync(); if(q.group?groupGaps(q.gkey,q.months).length:payBlockGaps(findUnit(q.code).u,q.months).length){ render(); return; }
+  const S=chSim(q), h=q.chq; q.err=chCheck(S,h.bank); if(q.err){ chRender(true); return; }
+  const ds=a=>fmtDate(a), tot=S.reduce((t,x)=>t+x.amount,0);
+  const txt=(q.group?groupUnitsText(q.gkey,q.months*S.length):(f=>unitPayText(f.o,f.u,q.months*S.length,tot))(findUnit(q.code)))+"\n\n"+norm(h.bank)+"\n"+S.map(x=>"Cheque "+x.no+" - "+ds(x.date)+" - "+fmt(x.amount)+" EGP").join("\n");
+  const at=Date.now(); let left=0, n=0;
+  S.forEach((s0,i)=>s0.parts.forEach(x=>{ recordPayment(x.u,x.amt,q.date,CH,String(q.note||"").trim()); const p=x.u.payments[x.u.payments.length-1]; p.cheque={cid:"q"+(at+i),no:norm(s0.no),bank:norm(h.bank),date:s0.date,to:norm(h.to),st:"open",at}; left+=p.leftover||0; n++; }));
+  computeAll(); markChange(n); save(); state.quickPay=null;
+  if(left>0) state.flash="⚠️ فيه "+fmt(left)+" فائض ما اترحّلش — راجع جدول الوحدة.";
+  showToast("اتسجّل "+chWord(S.length)+" بإجمالي "+fmt(tot)+" ج.م ✓",txt); render(); }
+// ---------- شاشة شيكات الملاك ----------
+function chStops(){ const t=todayYmd(), out=[]; let y=t.y,m=t.m; for(let i=0;i<4&&out.length<3;i++){ [1,15].forEach(d=>{ const c={y,m,d}; if(out.length<3&&ymdToUTC(c)>=ymdToUTC(t)) out.push(c); }); m++; if(m>12){m=1;y++;} } return out; }
+const chLate=()=>allCheques().filter(c=>c.st==="open"&&ymdToUTC(c.date)<=ymdToUTC(todayYmd())).length;
+function chList(){ const tab=state.chTab||"open", st=chStops(); let to=null; if(tab==="open"){ if(state.chTo===undefined) state.chTo=ymdToInput(st[0]); if(state.chTo&&!st.some(x=>ymdToInput(x)===state.chTo)) state.chTo=ymdToInput(st[0]); to=state.chTo?inputToYmd(state.chTo):null; }
+  const all=allCheques(), L=all.filter(c=>c.st===tab&&(!to||ymdToUTC(c.date)<=ymdToUTC(to))); const k=tab==="open"?1:-1; L.sort((a,b)=>k*(ymdToUTC(a.date)-ymdToUTC(b.date))||String(a.no).localeCompare(String(b.no)));
+  return {tab,to,L,all,st}; }
+const chNames=c=>Array.from(new Set(c.parts.map(x=>x.o.name))).join(" · "), chCodes=c=>c.parts.map(x=>x.u.code).join(", ");
+const CH_ST={open:["لسه","bg-stone-50 text-stone-600 border-stone-200"],paid:["اتصرف","bg-emerald-50 text-emerald-700 border-emerald-200"],bad:["مرتجع","bg-red-50 text-red-700 border-red-200"]};
+const chPill=st=>'<span class="shrink-0 text-[10px] font-semibold border rounded-full px-2 py-0.5 '+CH_ST[st][1]+'">'+CH_ST[st][0]+'</span>';
+function viewCheques(){ const d=chList(), T=ymdToUTC(todayYmd()), cnt=s0=>d.all.filter(c=>c.st===s0).length, tot=d.L.reduce((t,c)=>t+c.amount,0);
+  const byB={}; d.L.forEach(c=>byB[c.bank]=(byB[c.bank]||0)+c.amount); const bk=Object.keys(byB);
+  const btn=(act,c,t,cls)=>'<button data-act="'+act+'" data-k="'+esc(c.key)+'" class="flex-1 rounded-xl border py-2 text-[12px] font-semibold '+cls+'">'+t+'</button>', wh="border-stone-300 bg-white text-stone-700";
+  const row=c=>{ const late=c.st==="open"&&ymdToUTC(c.date)<=T, op=late||state.chOpen===c.key;
+    return '<div class="border-t border-stone-100 px-3 py-2.5"><button data-act="chOpen" data-k="'+esc(c.key)+'" class="w-full text-right"><div class="flex items-center justify-between gap-2"><span class="text-[13px] font-bold truncate">'+esc(chNames(c))+'</span><span class="text-sm font-bold tnum shrink-0">'+fmt(c.amount)+'</span></div>'+
+      '<div class="flex items-center justify-between gap-2 mt-1"><span class="text-[11px] text-stone-500 min-w-0">وحدة <b class="text-stone-700"><bdi dir="ltr">'+esc(chCodes(c))+'</bdi></b> · شيك <b class="text-stone-700"><bdi dir="ltr">'+esc(c.no)+'</bdi></b> · '+esc(c.bank)+'</span>'+chPill(c.st)+'</div></button>'+
+      (op?'<div class="flex gap-1.5 mt-2">'+(c.st==="open"?btn("chPaid",c,"اتصرف","border-emerald-300 bg-emerald-50 text-emerald-700")+btn("chBad",c,"ارتد","border-red-200 bg-white text-red-600"):btn("chBack",c,c.st==="paid"?"لسه ما اتصرفش":"إلغاء الارتداد",wh))+'<button data-act="openUnit" data-code="'+esc(c.parts[0].u.code)+'" data-from="cheques" data-full="1" class="flex-1 rounded-xl border py-2 text-[12px] font-semibold '+wh+'">الوحدة</button></div>':"")+'</div>'; };
+  let body=""; const gs=[]; d.L.forEach(c=>{ const k=ymdToInput(c.date), g=gs[gs.length-1]; if(g&&g.k===k) g.l.push(c); else gs.push({k,d:c.date,l:[c]}); });
+  gs.forEach(g=>{ const late=d.tab==="open"&&ymdToUTC(g.d)<T; body+='<div class="rounded-2xl border border-stone-200 bg-white overflow-hidden mb-3"><div class="px-3 py-2.5 bg-stone-50 flex items-center justify-between text-[13px] font-bold"><span>'+dB(g.d)+(late?' <span class="text-[11px] text-orange-700">معاده عدّى</span>':'')+'</span><span class="tnum">'+fmt(g.l.reduce((t,c)=>t+c.amount,0))+'</span></div>'+g.l.map(row).join("")+'</div>'; });
+  return ctHead("chHome","رجوع","شيكات الملاك")+ctSeg("chTab",[["open","لسه "+cnt("open")],["paid","اتصرفت "+cnt("paid")],["bad","مرتجعة "+cnt("bad")]],d.tab)+'<div class="h-2.5"></div>'+
+    (d.tab==="open"?ctSeg("chTo",d.st.map(x=>[ymdToInput(x),"لحد "+x.d+" "+MON_AR[x.m-1]]).concat([["","الكل"]]),state.chTo||"")+'<div class="rounded-2xl border border-stone-200 bg-white p-3 my-3"><div class="text-[11px] text-stone-500">مطلوب في البنك'+(d.to?" لحد "+dB(d.to):"")+'</div><div class="text-2xl font-bold tnum">'+fmt(tot)+' <span class="text-xs font-normal text-stone-400">ج.م</span></div><div class="text-[11px] text-stone-500 mt-0.5">'+(d.L.length?chWord(d.L.length):"مفيش شيكات")+(bk.length>1?' · '+bk.map(b=>esc(b)+' '+fmt(byB[b])).join(" · "):bk.length?" · "+esc(bk[0]):"")+'</div></div>':"")+
+    (body||'<p class="text-center text-stone-400 py-10 text-sm">'+(d.all.length?"مفيش شيكات هنا.":"مفيش شيكات لسه. سجّل الشيك من زرار «سداد» على الوحدة واختار «شيك».")+'</p>')+
+    (d.L.length?'<div class="flex gap-1.5"><button data-act="chSend" class="flex-1 rounded-xl bg-emerald-600 text-white py-2.5 text-sm font-semibold">إرسال الكشف</button><button data-act="chPrint" class="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-semibold">طباعة</button></div>':"")+'<div class="h-6"></div>'; }
+function chReport(){ const d=chList(), t={open:"شيكات مطلوب صرفها",paid:"شيكات اتصرفت",bad:"شيكات مرتجعة"}[d.tab], tot=d.L.reduce((a,c)=>a+c.amount,0); let i=0;
+  const rows=d.L.map(c=>"<tr><td class='date' style='text-align:right'>"+(++i)+"</td><td class='date' style='text-align:right'>"+fmtDate(c.date)+"</td><td><b>"+esc(chNames(c))+"</b>"+(c.to&&norm(c.to)!==norm(chNames(c))?"<div style='font-size:9.5px;color:#78716c'>باسم: "+esc(c.to)+"</div>":"")+"</td><td><b><bdi dir='ltr'>"+esc(chCodes(c))+"</bdi></b></td><td><b><bdi dir='ltr'>"+esc(c.no)+"</bdi></b></td><td>"+esc(c.bank)+"</td><td class='num'>"+fmt(c.amount)+"</td></tr>").join("");
+  return {name:safeFn("شيكات الملاك"+(d.to?" - حتى "+fmtDate(d.to).replace(/\//g,"-"):"")+(d.tab==="open"?"":" - "+CH_ST[d.tab][0]))+".pdf",
+    html:reportShell("شيكات الملاك — "+t,d.to?"حتى "+fmtDate(d.to):"","<div class='totbar'><span>"+chWord(d.L.length)+"</span><span class='v'>"+fmt(tot)+" ج.م</span></div><table class='rep'><thead><tr><th>#</th><th>تاريخ الشيك</th><th>المالك</th><th>كود الوحدة</th><th>رقم الشيك</th><th>البنك</th><th class='num'>المبلغ</th></tr></thead><tbody>"+rows+"</tbody></table>")}; }
+// ---------- صفحة الوحدة ----------
+const chLine=c=>'<div class="text-[11px] text-stone-600 mt-0.5">شيك <b><bdi dir="ltr">'+esc(c.no)+'</bdi></b> · '+esc(c.bank)+' · بتاريخ '+dB(c.date)+'</div>';
+const chBadRows=u=>(u.badCheques||[]).slice().reverse().map(b=>'<div class="px-4 py-2.5"><div class="flex items-center gap-2"><span class="font-bold tnum text-sm text-stone-400 line-through">'+fmt(b.amount)+'</span>'+chPill("bad")+'</div>'+chLine(b)+(b.note?noteBox(b.note):"")+'</div>').join("");
+// حقول الشيك في نافذة تعديل الدفعة
+const pePart=c=>'<div class="grid grid-cols-2 gap-2">'+chLbl("رقم الشيك",chIn("pe-chno",c.no,'dir="ltr"'))+chLbl("تاريخ الشيك",chIn("pe-chdt",ymdToInput(c.date),'type="date" dir="ltr"'))+chLbl("بنك الشيك",chIn("pe-chbank",c.bank))+chLbl("باسم",chIn("pe-chto",c.to))+'</div>';
+function chClick(act,t){
+  const q=state.quickPay, on=q&&q.source===CH, find=()=>allCheques().find(c=>c.key===t.dataset.k);
+  if(act==="qpSrc"&&q&&t.dataset.s===CH){ qpSync(); q.source=CH; q.err=""; chInit(q); render(); return true; }
+  if(on&&act==="qpM"){ qpSync(); q.months=Math.max(1,q.months+(parseInt(t.dataset.d,10)||0)); q.chq.list.forEach(c=>{ c.amount=null; c.date=null; }); const f=!q.group&&findUnit(q.code); if(f) q.amount=Math.round(dueAmount(f.u,q.months)); chRender(); return true; }
+  if(on&&act==="qpConfirm"){ chSave(); return true; }
+  switch(act){
+    case "chAdd": if(!on) return true; qpSync(); q.err=""; q.chq.list.push({no:"",date:null,amount:null}); chRender(true); return true;
+    case "chDel": if(!on) return true; qpSync(); { const S=chSim(q); q.chq.list.forEach((c,i)=>{ if(!c.noSet&&S[i].no){ c.no=S[i].no; c.noSet=true; } }); } q.chq.list.splice(+t.dataset.i,1); chRender(); return true;
+    case "openCheques": state.moreOpen=false; state.pane=null; state.view="cheques"; window.scrollTo(0,0); render(); return true;
+    case "chHome": state.view="main"; window.scrollTo(0,0); render(); return true;
+    case "chTab": state.chTab=t.dataset.v; state.chOpen=null; render(); return true;
+    case "chTo": state.chTo=t.dataset.v; render(); return true;
+    case "chOpen": state.chOpen=state.chOpen===t.dataset.k?null:t.dataset.k; render(); return true;
+    case "chPaid": { const c=find(); if(!c) return true; c.parts.forEach(x=>{ x.p.cheque.st="paid"; x.p.cheque.paidAt=todayYmd(); x.p.cheque.at=Date.now(); }); chDone(c.parts.length,"شيك "+c.no+" اتصرف ✓"); return true; }
+    case "chBad": { const c=find(); if(!c||!window.confirm("شيك "+c.no+" ارتد؟\n\nشهوره هترجع مستحقة، والشيك هيفضل في السجل «مرتجع».")) return true; const at=Date.now();
+      c.parts.forEach(x=>{ (x.u.badCheques=x.u.badCheques||[]).push({cid:c.cid,no:c.no,bank:c.bank,date:c.date,to:c.to,amount:x.p.amount,given:x.p.date,note:x.p.note||"",at}); removePayment(x.u,x.p.id); }); chDone(c.parts.length,"شيك "+c.no+" اتسجّل مرتجع، وشهوره رجعت مستحقة."); return true; }
+    case "chBack": { const c=find(); if(!c) return true;
+      if(c.st==="paid") c.parts.forEach(x=>{ x.p.cheque.st="open"; delete x.p.cheque.paidAt; x.p.cheque.at=Date.now(); });
+      else { if(!window.confirm("تلغي ارتداد شيك "+c.no+"؟ هيتسجّل سداد تاني على أقدم شهور مستحقة.")) return true; c.parts.forEach(x=>{ x.u.badCheques=x.u.badCheques.filter(b=>b!==x.p); if(!x.u.badCheques.length) delete x.u.badCheques; recordPayment(x.u,x.p.amount,x.p.given,CH,x.p.note); x.u.payments[x.u.payments.length-1].cheque={cid:c.cid,no:c.no,bank:c.bank,date:c.date,to:c.to,st:"open",at:Date.now()}; }); }
+      chDone(c.parts.length,"شيك "+c.no+" رجع «لسه ما اتصرفش» ✓"); return true; }
+    case "chSend": { const r=chReport(); sendPdf(r.html,r.name); return true; }
+    case "chPrint": openPrint(chReport().html); return true;
+  }
+  return false; }
+function chDone(n,msg){ state.chOpen=null; computeAll(); markChange(n); save(); state.flash=msg; render(); }
 // ---------- عقود محتاجة تجديد ----------
 function renewList(k){ const T=todayYmd(), out=[]; state.owners.forEach(o=>o.units.forEach(u=>{ if(!u.contractEnd||unitExcluded(u)||!Object.keys(u.grid).some(i=>u.grid[i].due>0)) return; const d=daysDiff(snapMonthEnd(u.contractEnd),T);
     if(k==="exp"?d<0:(k==="m1"?d>=0&&d<=31:d>=0&&d<=92)) out.push({o,u,d}); })); return out.sort((a,b)=>a.d-b.d); }
@@ -2995,7 +3130,7 @@ function ctChange(el){ const r=ctCur(); if(!r) return false;
   if(el.id==="nu-proj"){ ctSync(); r.projX=el.value==="__x"; r.project=r.projX?"":el.value; render(); return true; }
   if(el.id==="rn-diff"){ ctSync(); r.diff=el.checked; render(); return true; }
   return /^(ct-|rn-|nu-)/.test(el.id||"")||!!(el.dataset&&el.dataset.yr); }
-const CT_WRITE=["rnOpen","rnSave","rnUndo","nuOpen","nuSave","nuDel","ctNoteEdit","ctNoteSave","exPay","exUnpay","exDel"];
+const CT_WRITE=["rnOpen","rnSave","rnUndo","nuOpen","nuSave","nuDel","ctNoteEdit","ctNoteSave","exPay","exUnpay","exDel","chPaid","chBad","chBack"];
 function ctClose(){ const b=ctCur()&&ctCur().back; state.renew=null; state.newUnit=null; if(b) state.view=b; window.scrollTo(0,0); render(); }
 function ctDone(n,msg){ computeAll(); markChange(n); save(); state.flash=msg; window.scrollTo(0,0); render(); }
 function ctClick(act,t){
@@ -3443,7 +3578,7 @@ function dueLabel(dd){ return dd<0?("متأخر "+daysWord(-dd)):(dd===0?"الن
 const TONE={red:{txt:"text-red-600",chip:"bg-red-50 text-red-700 border-red-200",bar:"bg-red-400"},
   orange:{txt:"text-orange-600",chip:"bg-orange-50 text-orange-700 border-orange-200",bar:"bg-orange-400"},
   green:{txt:"text-emerald-600",chip:"bg-emerald-50 text-emerald-700 border-emerald-200",bar:"bg-emerald-400"}};
-const SRC_AR={"CIB OSOOL":"بنك","Mr. Feras":"فراس","Cash":"كاش","Other":"تاني"};
+const SRC_AR={"CIB OSOOL":"بنك","Mr. Feras":"فراس","Cash":"كاش","Cheque":"شيك","Other":"تاني"};
 function cur(){ return '<span class="text-[0.62em] font-medium text-stone-400 mr-0.5">ج.م</span>'; }
 function monthsWord(n){ n=+n||0; return n===1?"شهر واحد":(n===2?"شهرين":(n<=10?(n+" شهور"):(n+" شهر"))); }
 function periodBox(from,to,months,opts){
@@ -3842,6 +3977,7 @@ function screenTitle(){
   if(state.renew) return "تجديد العقد";
   if(state.newUnit) return "وحدة جديدة";
   if(state.view==="renewals") return "عقود محتاجة تجديد";
+  if(state.view==="cheques") return "شيكات الملاك";
   if(state.editing) return "تعديل وحدة";
   if(state.editingOwner) return "تعديل بيانات المالك";
   switch(state.view){
@@ -3871,6 +4007,7 @@ function render(){
   else if(state.renew){ html=viewRenew(); }
   else if(state.newUnit){ html=viewNewUnit(); }
   else if(state.view==="renewals"){ html=viewRenewals(); }
+  else if(state.view==="cheques"){ html=viewCheques(); }
   else if(state.view==="owner"){ html=state.editingOwner?viewOwnerEdit():viewOwnerDetail(); }
   else if(state.view==="unit"){ html=viewUnit(); }
   else if(state.view==="owners"){ html=viewOwners(); }
@@ -3990,7 +4127,7 @@ function renderBNav(){
   const more=state.moreOpen?(
     '<div data-act="toggleMore" class="fixed inset-0 bg-black/30 z-40"></div>'+
     '<div class="fixed inset-x-0 bottom-[68px] z-50 px-3"><div class="mx-auto max-w-xl rounded-2xl bg-white border border-stone-200 shadow-xl p-2.5 grid grid-cols-4 gap-1.5">'+
-      [["openRenewals","rotate","تجديد عقود",renewList("exp").length],["nuOpen","plus","وحدة جديدة",0],["openNotes","alert","ملاحظات",nNotes],["openReview","alert","مراجعة",nRev],nStuck?["openStuck","alert","فائض",nStuck]:null,["rExcel","download","Excel",0,"text-emerald-700"],
+      [["openCheques","wallet","شيكات",chLate()],["openRenewals","rotate","تجديد عقود",renewList("exp").length],["nuOpen","plus","وحدة جديدة",0],["openNotes","alert","ملاحظات",nNotes],["openReview","alert","مراجعة",nRev],nStuck?["openStuck","alert","فائض",nStuck]:null,["rExcel","download","Excel",0,"text-emerald-700"],
        ["openComp","layout","تقييم",0],allTags().length?["openTags","tag","تسويات",0]:null,["openCloud","cloud","سحابي",0]].filter(Boolean).map(x=>
         '<button data-act="'+x[0]+'" class="relative flex flex-col items-center gap-1 rounded-xl border border-stone-200 py-2.5 text-[10.5px] font-semibold '+(x[4]||"text-stone-700")+'">'+icon(x[1],18)+x[2]+
         (x[3]?'<span class="absolute -top-1.5 -left-1 min-w-[18px] h-[18px] rounded-full bg-orange-500 text-white text-[10px] leading-[18px] px-1 tnum">'+x[3]+'</span>':'')+'</button>').join("")+
@@ -4117,7 +4254,7 @@ function renderSyncBar(){
 function findUnit(code){for(const o of state.owners)for(const u of o.units)if(u.code===code)return {o,u};return null;}
 function handleClick(e){
   // ضغط على خلفية نافذة السداد = إغلاق
-  if(state.quickPay && e.target && e.target.getAttribute && e.target.getAttribute("data-qp-backdrop")==="1"){
+  if(state.quickPay && state.quickPay.source!==CH && e.target && e.target.getAttribute && e.target.getAttribute("data-qp-backdrop")==="1"){
     state.quickPay=null; render(); return;
   }
   if(state.payEdit && e.target && e.target.getAttribute && e.target.getAttribute("data-pe-backdrop")==="1"){
@@ -4140,6 +4277,7 @@ function handleClick(e){
   if(state.readOnly && CT_WRITE.concat(["editPay","peSave","edSave","oEdSave","recordPay","bulkConfirm","doClear","applyReplace","applyUpdate","revAccept","revKeep","revAcceptAll","revKeepAll","revFixSettled","editUnit","editOwner","upload","restoreAuto","askClear","toggleCollect","delPay","ownInc","ownDec","setTagMode","quickPay","qpConfirm","qpAll","fixGaps","stuckDelAll","incIgnore","incRestore"]).indexOf(act)>-1){
     state.flash="وضع الاطّلاع فقط — سجّل دخول عشان تعدّل."; render(); return;
   }
+  if(chClick(act,t)) return;
   if(ctClick(act,t)) return;
   if(act==="upload"){document.getElementById("fileInput").click();}
   else if(act==="dismissErr"){state.err="";render();}
@@ -4273,13 +4411,16 @@ function handleClick(e){
     m.collect=false; m.rows={}; m.payNote=""; window.scrollTo(0,0); render();
   }
   else if(act==="editPay"){ const f=findUnit(t.dataset.code); const p=f&&(f.u.payments||[]).find(x=>x.id===t.dataset.id); if(!p) return;
-    state.payEdit={code:f.u.code,id:p.id,amount:p.amount,date:p.date,source:p.source||"CIB OSOOL",note:p.note||""}; render(); }
+    state.payEdit={code:f.u.code,id:p.id,amount:p.amount,date:p.date,source:p.source||"CIB OSOOL",note:p.note||"",cheque:p.cheque?Object.assign({},p.cheque):{date:p.date,bank:chLastBank(),to:benLabel(f.o)}}; render(); }
   else if(act==="peSrc"){ peSync(); if(state.payEdit){ state.payEdit.source=t.dataset.s; render(); } }
   else if(act==="peClose"){ state.payEdit=null; render(); }
   else if(act==="peSave"){ peSync(); const e=state.payEdit; if(!e) return; const f=findUnit(e.code); if(!f){ state.payEdit=null; render(); return; }
     if(!(e.amount>0)){ state.flash="اكتب مبلغ صحيح."; render(); return; }
+    if(e.source===CH){ const er=chCheck([Object.assign({},e.cheque,{amount:e.amount})],e.cheque.bank,e.cheque.cid); if(er){ window.alert(er); return; } }
     removePayment(f.u, e.id); recordPayment(f.u, e.amount, e.date, e.source, e.note);
     const np=(f.u.payments||[])[f.u.payments.length-1];
+    if(e.source===CH){ np.cheque=Object.assign({st:"open"},e.cheque,{cid:e.cheque.cid||"q"+Date.now(),at:Date.now()});
+      state.owners.forEach(o=>o.units.forEach(u=>(u.payments||[]).forEach(p=>{ if(p.cheque&&p.cheque.cid===np.cheque.cid) p.cheque=Object.assign({},np.cheque); }))); }
     computeAll(); markChange(1); save(); state.payEdit=null;
     state.flash=(np&&np.leftover>0)?("اتعدّلت الدفعة ⚠️ منها "+fmt(np.leftover)+" فائض ما اترحّلش — راجع جدول الوحدة."):"اتعدّلت الدفعة واتوزعت على الشهور من جديد ✓";
     render(); }
@@ -4526,7 +4667,7 @@ function handleClick(e){
   else if(act==="openOwner"){syncMainFromDOM();state.owner=state.owners.find(o=>o.key===t.dataset.key);state.ownerBack=t.dataset.from||"main";state.view="owner";window.scrollTo(0,0);render();}
   else if(act==="openUnit"){syncMainFromDOM();const f=findUnit(t.dataset.code);if(f){state.unitSel=null;state.owner=f.o;state.unit=f.u;state.unitBack=t.dataset.from||"main";state.view="unit";window.scrollTo(0,0);render();}}
   else if(act==="goHome"){ if(ctCur()){ state.renew=null; state.newUnit=null; state.view="x"; } if(state.view==="main"){ window.scrollTo(0,0); return; } state.view="main"; state.owner=null; state.unit=null; state.editing=false; state.draft=null; state.editingOwner=false; if(state.report)state.report.benKey=null; state.oDraft=null; state.err=""; window.scrollTo(0,0); render(); }
-  else if(act==="back"){state.editingOwner=false;state.oDraft=null;const to=t.dataset.to;if(to==="owner"){state.view="owner";state.unit=null;}else if(to==="owners"){state.view="owners";state.owner=null;state.unit=null;}else if(to==="notes"){state.view="notes";state.unit=null;}else if(to==="renewals"){state.view="renewals";state.unit=null;}else if(to==="comp"){state.view="comp";state.unit=null;}else{state.view="main";state.owner=null;state.unit=null;}window.scrollTo(0,0);render();}
+  else if(act==="back"){state.editingOwner=false;state.oDraft=null;const to=t.dataset.to;if(to==="owner"){state.view="owner";state.unit=null;}else if(to==="owners"){state.view="owners";state.owner=null;state.unit=null;}else if(to==="notes"){state.view="notes";state.unit=null;}else if(to==="renewals"||to==="cheques"){state.view=to;state.unit=null;}else if(to==="comp"){state.view="comp";state.unit=null;}else{state.view="main";state.owner=null;state.unit=null;}window.scrollTo(0,0);render();}
   else if(act==="clearSearch"){state.query="";state._focusSearch=true;render();}
   else if(act==="mainSearchClear"){ensureMain().q="";render();}
   else if(act==="copyVal"){const v=t.dataset.val,l=t.dataset.lbl;copyText(v).then(ok=>{if(ok){state.copied=l;render();setTimeout(()=>{if(state.copied===l){state.copied=null;render();}},1300);}});}
@@ -4543,7 +4684,7 @@ app.addEventListener("input",function(e){
   else if(e.target.id==="mainSearch"){ensureMain().q=e.target.value;state._focusMainSearch=true;render();}
   else if(e.target.classList&&e.target.classList.contains("pay-amt")){const row=e.target.closest(".pay-row");if(row){const m=ensureMain();m.rows[row.dataset.key]=m.rows[row.dataset.key]||{};m.rows[row.dataset.key].amount=parseFloat(e.target.value.replace(/[^\d.]/g,""))||0;}mainTotals();}
 });
-app.addEventListener("input",function(e){ if(ctCur()) ctInput(e.target); });
+app.addEventListener("input",function(e){ if(ctCur()) ctInput(e.target); else chInput(e.target); });
 app.addEventListener("change",function(e){
   const el=e.target;
   if(ctCur()&&ctChange(el)) return;
@@ -4759,7 +4900,7 @@ function baseSet(owners,at){ if(!at) return; const ix=syncIndex(owners), b={at,u
 const payloadOwners=p=>{ try{ return JSON.parse(p.data[APP_ID+":data"]).owners||[]; }catch(e){ return null; } };
 // آخر حركة على الوحدة (رقم الدفعة والعقد جواهم وقت التسجيل) — لاقتراح الأحدث بس
 function unitTouch(u){ let t=0; const f=s0=>{ const n=parseInt(String(s0||"").replace(/^\D+/,"").slice(0,13),10); if(n>1.5e12&&n<4e12) t=Math.max(t,n); };
-  (u.payments||[]).forEach(p=>f(p.id)); (u.contracts||[]).forEach(c=>f(c.at)); (u.extras||[]).forEach(x=>f(x.id)); (u.badCheques||[]).forEach(x=>f(x.at)); return t; }
+  (u.payments||[]).forEach(p=>{ f(p.id); if(p.cheque) f(p.cheque.at); }); (u.contracts||[]).forEach(c=>f(c.at)); (u.extras||[]).forEach(x=>f(x.id)); (u.badCheques||[]).forEach(x=>f(x.at)); return t; }
 function mergePlan(locOwners,cloudOwners,base,at){
   const L=syncIndex(locOwners), C=syncIndex(cloudOwners), auto=[], ask=[];
   const run=(kind,l,c,b)=>{ new Set(Object.keys(l).concat(Object.keys(c))).forEach(k=>{ const x=l[k],y=c[k]; if(x&&y&&x.h===y.h) return;
