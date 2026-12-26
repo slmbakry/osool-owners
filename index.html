@@ -622,8 +622,8 @@ function computeUnit(u){
   const anchor=unitAnchor(u);
   c.anchor=anchor;
   c.renewAnchor=anchorOf(u.contractEnd)||anchor;   // التجديد بيفضل على دورة العقد حتى لو الوحدة محاذاة للميلادي
-  if(!u.contractEnd) c.alerts.push({lv:"amber",t:"نهاية العقد ناقصة أو غير مقروءة — مش هينفع نحسب التجديد أو الاستحقاق."});
-  if(!u.settled) c.alerts.push({lv:"amber",t:"«مسدد حتى تاريخ» ناقص."});
+  if(!u.contractEnd) c.alerts.push({k:"end",lv:"amber",t:"نهاية العقد ناقصة أو غير مقروءة — مش هينفع نحسب التجديد أو الاستحقاق."});
+  if(!u.settled) c.alerts.push({k:"set",lv:"amber",t:"«مسدد حتى تاريخ» ناقص."});
 
   // settled column = the period whose END is the settled-through date.
   // next period starts the day after; the 15/16 rule on that start day gives the next column, so settled = next-1.
@@ -688,25 +688,25 @@ function computeUnit(u){
       if(Math.abs(cur.due-prev.due)>1){
         const diff=cur.due-prev.due, pct=prev.due? Math.round(diff/prev.due*1000)/10 : 0;
         const sign=diff>0?"+":"";
-        if(renewalCols[cur.idx]) c.alerts.push({lv:"info",t:"زيادة تجديد عند "+monLabelAr(cur.idx)+": "+sign+fmt(diff)+" ("+sign+pct+"%) — راجِع القيمة."});
-        else c.alerts.push({lv:"amber",t:"زيادة في "+monLabelAr(cur.idx)+" في غير شهر التجديد: "+sign+fmt(diff)+" ("+sign+pct+"%) — راجِع."});
+        if(renewalCols[cur.idx]) c.alerts.push({k:"inc",idx:cur.idx,v:diff,pct,lv:"info",t:"زيادة تجديد عند "+monLabelAr(cur.idx)+": "+sign+fmt(diff)+" ("+sign+pct+"%) — راجِع القيمة."});
+        else c.alerts.push({k:"off",idx:cur.idx,v:diff,pct,lv:"amber",t:"زيادة في "+monLabelAr(cur.idx)+" في غير شهر التجديد: "+sign+fmt(diff)+" ("+sign+pct+"%) — راجِع."});
       }
     }
     // renewal columns with no change
     for(const colS in renewalCols){
       const col=+colS; const prev=col-1;
       if(dueAt[col]>0 && dueAt[prev]>0 && dueAt[col]===dueAt[prev]){
-        c.alerts.push({lv:"amber",t:"مفيش زيادة عند تجديد العقد ("+monLabelAr(col)+") — اتأكد إن مفيش زيادة سنوية."});
+        c.alerts.push({k:"same",idx:col,lv:"amber",t:"مفيش زيادة عند تجديد العقد ("+monLabelAr(col)+") — اتأكد إن مفيش زيادة سنوية."});
       }
     }
   }
 
   // ---- paid > due ----
-  c.months.forEach(m=>{ if(m.paid>m.due+0.0001) c.alerts.push({lv:"red",t:"مسدد أكبر من المستحق في "+monLabelAr(m.idx)+" (مسدد "+fmt(m.paid)+" / مستحق "+fmt(m.due)+")."}); });
+  c.months.forEach(m=>{ if(m.paid>m.due+0.0001) c.alerts.push({k:"over",idx:m.idx,v:m.paid-m.due,lv:"red",t:"مسدد أكبر من المستحق في "+monLabelAr(m.idx)+" (مسدد "+fmt(m.paid)+" / مستحق "+fmt(m.due)+")."}); });
 
   // ---- settled-through inconsistency: any month <= settled with remaining ----
   if(providedSettledIdx!=null){
-    c.months.forEach(m=>{ if(m.idx<=providedSettledIdx && m.due>0 && m.rem>0.0001) c.alerts.push({lv:"red",t:"«مسدد حتى» بيقول "+fmtDate(u.settled)+" لكن "+monLabelAr(m.idx)+" لسه فيه متبقّى "+fmt(m.rem)+"."}); });
+    c.months.forEach(m=>{ if(m.idx<=providedSettledIdx && m.due>0 && m.rem>0.0001) c.alerts.push({k:"rem",idx:m.idx,v:m.rem,lv:"red",t:"«مسدد حتى» بيقول "+fmtDate(u.settled)+" لكن "+monLabelAr(m.idx)+" لسه فيه متبقّى "+fmt(m.rem)+"."}); });
   }
 
   if(unitExcluded(u)){ c.excluded=true; c.alerts=[]; c.status="excluded"; c.renewal=null; c.suggest=null; }
@@ -998,7 +998,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-26 16:55";
+const BUILD="2026-12-26 18:00";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1491,7 +1491,7 @@ function viewMain(){
 
   const tBtn=(act,ic,label,cls,badge)=>'<button data-act="'+act+'" class="relative inline-flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-bold border shadow-sm transition active:scale-95 '+cls+'">'+icon(ic,18)+'<span class="truncate max-w-full px-0.5">'+label+'</span>'+(badge?'<span class="absolute -top-1.5 -left-1 min-w-[18px] h-[18px] rounded-full bg-orange-500 text-white text-[10px] leading-[18px] px-1 text-center tnum shadow-sm">'+badge+'</span>':'')+'</button>';
   const hasTags=allTags().length>0;
-  const nNotes=collectNotes().length;
+  const nNotes=notesTodo();
   const nRev=(function(){ const pr=paymentReviews(); return anchorReviews().length+pr.gaps.length+pr.partials.length; })();
   const moreCount=(hasTags?1:0)+1+1+(nRev?1:0); // تسويات + Excel + تقييم + مراجعة
   const moreBadge=nRev?nRev:null;
@@ -1652,7 +1652,7 @@ function viewMain(){
     { const nb=blindUnits().length; if(nb) alerts.push({t:nb+" وحدة بلا إيجار مسجّل",c:"text-orange-700 bg-orange-50 border-orange-200",a:null}); }
     { const ns=stuckPayments().length; if(ns) alerts.push({t:ns+" دفعة فيها فائض",c:"text-red-700 bg-red-50 border-red-300",a:"openStuck"}); }
     { const nr=anchorReviews().length; if(nr) alerts.push({t:nr+" حالة محتاجة مراجعة",c:"text-red-700 bg-red-50 border-red-200",a:"openReview"}); }
-    { let nn=0; state.owners.forEach(o=>o.units.forEach(u=>{ nn+=((u._c&&u._c.alerts)||[]).length; })); if(nn) alerts.push({t:nn+" ملاحظة على البيانات",c:"text-orange-700 bg-orange-50 border-orange-200",a:"openNotes"}); }
+    { const nn=notesTodo(); if(nn) alerts.push({t:nn+" عقد محتاج مراجعة",c:"text-orange-700 bg-orange-50 border-orange-200",a:"openNotes"}); }
     return '<aside class="hidden lg:block w-72 shrink-0 lg:self-stretch">'+
       '<div id="paneBox" class="sticky space-y-2.5" style="top:196px">'+
         '<div class="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-sm">'+
@@ -2313,7 +2313,7 @@ function viewOwnerDetail(){
         '<div class="text-sm font-semibold text-right">'+esc([u.project,(norm(u.block)+norm(u.bldg)),u.apt].filter(Boolean).join(" "))+(norm(u.tag)?' '+tagBadge(u):"")+'</div>'+
         '<div class="flex items-center gap-2 mt-1.5 text-[11px] text-stone-500">'+
           '<span>يدفع كل '+u.payEvery+' شهر</span>'+(rc?'<span class="inline-flex items-center gap-1 border rounded-full px-1.5 py-0.5 '+rc.cls+'">'+icon(rc.ic,10)+" "+esc(rc.t)+'</span>':"")+
-          (c.alerts.length?'<span class="inline-flex items-center gap-1 text-orange-600">'+icon("alert",11)+c.alerts.length+'</span>':"")+
+          ((x=>x.act.length&&!x.ok)(contractNotes(u))?'<span class="inline-flex items-center gap-1 text-orange-600">'+icon("alert",11)+' ملاحظة'+'</span>':"")+
         '</div>'+
       '</button>'+
       (amt>0?'<div class="mt-2.5 pt-2.5 border-t border-stone-100">'+
@@ -2674,7 +2674,8 @@ function viewUnit(){
     '</div>':(payA>0?'<div class="mt-3">'+payB("w-full bg-stone-600 text-white py-3 text-sm")+'</div>':""))+
   '</div>';
   // alerts
-  const alerts=c.alerts.length? '<div class="mt-3 space-y-2">'+c.alerts.map(a=>{
+  const cn=contractNotes(u), cnL=(cn.ok?[]:cn.act).concat(cn.info.length?[{lv:"info",t:cn.info.join(" · ")}]:[]);
+  const alerts=cnL.length? '<div class="mt-3 space-y-2">'+cnL.map(a=>{
     const cls=a.lv==="red"?"bg-red-50 border-red-200 text-red-700":(a.lv==="amber"?"bg-orange-50 border-orange-200 text-orange-800":"bg-stone-50 border-stone-200 text-stone-800");
     return '<div class="flex items-start gap-2 rounded-xl border px-3 py-2 text-[12px] '+cls+'">'+icon(a.lv==="info"?"trend":"alert",14,"mt-0.5 shrink-0")+'<span>'+esc(a.t)+'</span></div>';
   }).join("")+'</div>':"";
@@ -3077,11 +3078,21 @@ function viewCheques(){ const d=chList(), T=ymdToUTC(todayYmd()), cnt=s0=>d.all.
   return ctHead("chHome","رجوع","شيكات الملاك")+ctSeg("chTab",[["open","لسه "+cnt("open")],["paid","اتصرفت "+cnt("paid")],["bad","مرتجعة "+cnt("bad")]],d.tab)+'<div class="h-2.5"></div>'+
     (d.tab==="open"?ctSeg("chTo",d.st.map(x=>[ymdToInput(x),"لحد "+x.d+" "+MON_AR[x.m-1]]).concat([["","الكل"]]),state.chTo||"")+'<div class="rounded-2xl border border-stone-200 bg-white p-3 my-3"><div class="text-[11px] text-stone-500">مطلوب في البنك'+(d.to?" لحد "+dB(d.to):"")+'</div><div class="text-2xl font-bold tnum">'+fmt(tot)+' <span class="text-xs font-normal text-stone-400">ج.م</span></div><div class="text-[11px] text-stone-500 mt-0.5">'+(d.L.length?chWord(d.L.length):"مفيش شيكات")+(bk.length>1?' · '+bk.map(b=>esc(b)+' '+fmt(byB[b])).join(" · "):bk.length?" · "+esc(bk[0]):"")+'</div></div>':"")+
     (body||'<p class="text-center text-stone-400 py-10 text-sm">'+(d.all.length?"مفيش شيكات هنا.":"مفيش شيكات لسه. سجّل الشيك من زرار «سداد» على الوحدة واختار «شيك».")+'</p>')+
-    (d.L.length?'<div class="flex gap-1.5"><button data-act="chSend" class="flex-1 rounded-xl bg-emerald-600 text-white py-2.5 text-sm font-semibold">إرسال الكشف</button><button data-act="chPrint" class="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-semibold">طباعة</button></div>':"")+'<div class="h-6"></div>'; }
+    (d.all.length?'<div class="flex gap-1.5">'+(d.L.length?'<button data-act="chSend" class="flex-1 rounded-xl bg-emerald-600 text-white py-2.5 text-sm font-semibold">إرسال الكشف</button><button data-act="chPrint" class="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-semibold">طباعة</button>':"")+'<button data-act="chExcel" class="flex-1 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 py-2.5 text-sm font-semibold">Excel</button></div>':"")+'<div class="h-6"></div>'; }
 function chReport(){ const d=chList(), t={open:"شيكات مطلوب صرفها",paid:"شيكات اتصرفت",bad:"شيكات مرتجعة"}[d.tab], tot=d.L.reduce((a,c)=>a+c.amount,0); let i=0;
   const rows=d.L.map(c=>"<tr><td class='date' style='text-align:right'>"+(++i)+"</td><td class='date' style='text-align:right'>"+fmtDate(c.date)+"</td><td><b>"+esc(chNames(c))+"</b>"+(c.to&&norm(c.to)!==norm(chNames(c))?"<div style='font-size:9.5px;color:#78716c'>باسم: "+esc(c.to)+"</div>":"")+"</td><td><b><bdi dir='ltr'>"+esc(chCodes(c))+"</bdi></b></td><td><b><bdi dir='ltr'>"+esc(c.no)+"</bdi></b></td><td>"+esc(c.bank)+"</td><td class='num'>"+fmt(c.amount)+"</td></tr>").join("");
   return {name:safeFn("شيكات الملاك"+(d.to?" - حتى "+fmtDate(d.to).replace(/\//g,"-"):"")+(d.tab==="open"?"":" - "+CH_ST[d.tab][0]))+".pdf",
     html:reportShell("شيكات الملاك — "+t,d.to?"حتى "+fmtDate(d.to):"","<div class='totbar'><span>"+chWord(d.L.length)+"</span><span class='v'>"+fmt(tot)+" ج.م</span></div><table class='rep'><thead><tr><th>#</th><th>تاريخ الشيك</th><th>المالك</th><th>كود الوحدة</th><th>رقم الشيك</th><th>البنك</th><th class='num'>المبلغ</th></tr></thead><tbody>"+rows+"</tbody></table>")}; }
+// كل الشيكات في شيت واحد بحالتها — تواريخ ومبالغ حقيقية عشان الفلترة والجمع، ورقم الشيك نص عشان الأصفار
+function chExcel(){
+  const ser=a=>Math.round(ymdToUTC(a)/86400000)+25569, D=a=>a?{t:"n",v:ser(a),z:"dd/mm/yyyy"}:{t:"s",v:""}, S=v=>({t:"s",v:String(v==null?"":v)});
+  const all=allCheques().sort((a,b)=>ymdToUTC(a.date)-ymdToUTC(b.date)||String(a.no).localeCompare(String(b.no))); if(!all.length){alert("مفيش شيكات للتصدير.");return;}
+  const head=["تاريخ الشيك","رقم الشيك","البنك","المبلغ","الحالة","المالك","باسم","كود الوحدة","الوحدة","بيغطي من","بيغطي لـ","تاريخ التسليم","ملاحظات"].map(S);
+  const rows=all.map(c=>{ let f=null,z=null; if(c.parts.length===1) c.parts.forEach(x=>{ const ix=(x.p.allocated||[]).filter(a=>!a.inc).map(a=>a.idx); if(!ix.length) return; const an=unitAnchor(x.u)||{day:1,month:1}, a=periodStart(an,Math.min.apply(null,ix)), b=periodEndU(x.u,an,Math.max.apply(null,ix)); if(!f||ymdToUTC(a)<ymdToUTC(f)) f=a; if(!z||ymdToUTC(b)>ymdToUTC(z)) z=b; });
+    const p=c.parts[0].p; return [D(c.date),S(c.no),S(c.bank),{t:"n",v:Math.round(c.amount*100)/100,z:"#,##0"},S({open:"لسه ما اتصرفش",paid:"اتصرف",bad:"مرتجع"}[c.st]),S(chNames(c)),S(c.to),S(chCodes(c)),S(c.parts.map(x=>unitTitle(x.u)).join(", ")),D(f),D(z),D(p.date&&c.st!=="bad"?p.date:p.given),S(p.note||"")]; });
+  const n=rows.length, ws=XLSX.utils.aoa_to_sheet([head].concat(rows,[[],[S("إجمالي الظاهر"),S(""),S(""),{t:"n",f:"SUBTOTAL(109,D2:D"+(n+1)+")",v:all.reduce((t,c)=>t+c.amount,0),z:"#,##0"}]]));
+  ws["!cols"]=[12,13,16,13,15,30,26,14,22,12,12,13,28].map(w=>({wch:w})); ws["!autofilter"]={ref:"A1:M"+(n+1)};
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; XLSX.utils.book_append_sheet(wb,ws,"الشيكات"); XLSX.writeFile(wb,"شيكات الملاك - "+stamp()+".xlsx"); }
 // ---------- صفحة الوحدة ----------
 const chLine=c=>'<div class="text-[11px] text-stone-600 mt-0.5">شيك <b><bdi dir="ltr">'+esc(c.no)+'</bdi></b> · '+esc(c.bank)+' · بتاريخ '+dB(c.date)+'</div>';
 const chBadRows=u=>(u.badCheques||[]).slice().reverse().map(b=>'<div class="px-4 py-2.5"><div class="flex items-center gap-2"><span class="font-bold tnum text-sm text-stone-400 line-through">'+fmt(b.amount)+'</span>'+chPill("bad")+'</div>'+chLine(b)+(b.note?noteBox(b.note):"")+'</div>').join("");
@@ -3108,6 +3119,7 @@ function chClick(act,t){
       else { if(!window.confirm("تلغي ارتداد شيك "+c.no+"؟ هيتسجّل سداد تاني على أقدم شهور مستحقة.")) return true; c.parts.forEach(x=>{ x.u.badCheques=x.u.badCheques.filter(b=>b!==x.p); if(!x.u.badCheques.length) delete x.u.badCheques; recordPayment(x.u,x.p.amount,x.p.given,CH,x.p.note); x.u.payments[x.u.payments.length-1].cheque={cid:c.cid,no:c.no,bank:c.bank,date:c.date,to:c.to,st:"open",at:Date.now()}; }); }
       chDone(c.parts.length,"شيك "+c.no+" رجع «لسه ما اتصرفش» ✓"); return true; }
     case "chSend": { const r=chReport(); sendPdf(r.html,r.name); return true; }
+    case "chExcel": chExcel(); return true;
     case "chPrint": openPrint(chReport().html); return true;
   }
   return false; }
@@ -3870,54 +3882,55 @@ function noteLevelMeta(lv){
   if(lv==="amber")return {t:"تنبيه", rank:1, dot:"bg-orange-500",chip:"bg-orange-50 text-orange-700 border-orange-200",hex:"#f59e0b"};
   return            {t:"معلومة",rank:2, dot:"bg-stone-500",  chip:"bg-stone-50 text-stone-700 border-stone-200",  hex:"#0284c7"};
 }
-function collectNotes(){
-  const out=[];
-  state.owners.forEach(o=>o.units.forEach(u=>{ if(!unitVisible(u)||unitExcluded(u))return; const c=u._c; if(!c||!c.alerts)return; c.alerts.forEach(a=>out.push({o,u,lv:a.lv||"info",t:a.t})); }));
-  out.sort((a,b)=>noteLevelMeta(a.lv).rank-noteLevelMeta(b.lv).rank || String(a.o.name).localeCompare(String(b.o.name),"ar"));
-  return out;
+// ===== ملاحظات العقد: سطر واحد لكل موضوع بدل ملاحظة لكل شهر =====
+// act = محتاج مراجعة (بيأثر على فلوس لسه ما اتدفعتش أو بيانات ناقصة) · info = تاريخ العقد للعلم
+function monSpan(ix){ ix=ix.slice().sort((a,b)=>a-b); const n=ix.length; if(n===1) return monLabelAr(ix[0]); if(ix[n-1]-ix[0]===n-1) return "من "+monLabelAr(ix[0])+" لـ "+monLabelAr(ix[n-1]); return ix.map(monLabelAr).join("، "); }
+function contractNotes(u){
+  const A=(u._c&&u._c.alerts)||[], act=[], info=[], by=k=>A.filter(a=>a.k===k), miss=[];
+  const unpaid=i=>{ const g=u.grid[i]; return !!g&&g.due-g.paid>0.0001; };
+  const mine={}; (u.contracts||[]).forEach(c=>{ if(c.start&&c.at) mine[periodColIdx(c.start)]=1; });   // تجديد اتسجل من الأداة: قيمته اتحددت خلاص
+  if(by("end").length) miss.push("نهاية العقد"); if(by("set").length) miss.push("مسدد حتى"); if(miss.length) act.push({lv:"amber",t:"بيانات ناقصة: "+miss.join("، ")});
+  const rem=by("rem"), ov=by("over"), tot=l=>l.reduce((t,a)=>t+a.v,0);
+  if(rem.length) act.push({lv:"red",t:"متبقّي "+fmt(tot(rem))+" على "+monthsWord(rem.length)+" متعلّم عليها مسددة: "+monSpan(rem.map(a=>a.idx))});
+  if(ov.length) act.push({lv:"red",t:"مدفوع زيادة "+fmt(tot(ov))+" في "+monSpan(ov.map(a=>a.idx))});
+  const ch=a=>(a.v>0?"زيادة ":"تخفيض ")+fmt(Math.abs(a.v))+" ("+Math.abs(a.pct)+"%) من "+monLabelAr(a.idx);
+  by("off").forEach(a=>{ if(mine[a.idx]) return; if(unpaid(a.idx)) act.push({lv:"amber",t:ch(a)+" في غير ميعاد التجديد"}); else info.push(ch(a)); });
+  by("inc").forEach(a=>info.push(ch(a)));
+  by("same").forEach(a=>{ if(mine[a.idx]) return; if(unpaid(a.idx)) act.push({lv:"amber",t:"الإيجار ثابت بعد "+monLabelAr(a.idx)+" من غير زيادة سنوية"}); else info.push("من غير زيادة في "+monLabelAr(a.idx)); });
+  const sig=act.length?hash53(act.map(a=>a.t).join("|")):"";
+  return {act,info,sig,ok:!!sig&&u.noteOk===sig,red:act.some(a=>a.lv==="red")};
 }
+function contractNoteList(){
+  const out=[]; state.owners.forEach(o=>o.units.forEach(u=>{ if(!unitVisible(u)||unitExcluded(u)||!u._c) return; const n=contractNotes(u); if(n.act.length||n.info.length) out.push(Object.assign({o,u},n)); }));
+  out.sort((a,b)=>(b.red-a.red)||String(a.o.name).localeCompare(String(b.o.name),"ar")||codeCmp(a.u.code,b.u.code)); return out; }
+const notesTodo=()=>contractNoteList().filter(n=>n.act.length&&!n.ok).length;
+const noteTab=(L,f)=>f==="info"?L.filter(n=>n.info.length):f==="ok"?L.filter(n=>n.ok):L.filter(n=>n.act.length&&!n.ok);
 function viewNotes(){
-  const all=collectNotes(); const f=state.noteFilter||"all";
-  const isI=n=>n.lv!=="red"&&n.lv!=="amber";
-  const cR=all.filter(n=>n.lv==="red").length, cA=all.filter(n=>n.lv==="amber").length, cI=all.filter(isI).length;
-  let list=all; if(f==="red")list=all.filter(n=>n.lv==="red"); else if(f==="amber")list=all.filter(n=>n.lv==="amber"); else if(f==="info")list=all.filter(isI);
-  const chip=(id,label,n,onc,offc)=>'<button data-act="noteF" data-s="'+id+'" class="shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium '+(f===id?onc:offc)+'">'+label+(n!=null?' '+n:"")+'</button>';
-  const strip='<div class="flex gap-1.5 flex-wrap mb-3">'+
-    chip("all","الكل",all.length,"bg-stone-500 text-white border-stone-500","bg-white text-stone-500 border-stone-200")+
-    chip("red","حرجة",cR,"bg-red-600 text-white border-red-600","bg-white text-red-600 border-red-200")+
-    chip("amber","تنبيه",cA,"bg-orange-500 text-white border-orange-500","bg-white text-orange-600 border-orange-200")+
-    chip("info","معلومة",cI,"bg-stone-600 text-white border-stone-600","bg-white text-stone-600 border-stone-200")+'</div>';
-  const cards=list.map(n=>{const meta=noteLevelMeta(n.lv);const info=[n.u.project,(norm(n.u.block)+norm(n.u.bldg)),n.u.apt].filter(Boolean).join(" ");
-    return '<button data-act="openUnit" data-code="'+esc(n.u.code)+'" data-from="notes" class="w-full text-right rounded-2xl border border-stone-200 bg-white p-3 hover:border-stone-300 transition active:scale-[0.99]">'+
-      '<div class="flex items-start gap-2.5"><span class="w-2 h-2 rounded-full '+meta.dot+' mt-1.5 shrink-0"></span>'+
-      '<div class="flex-1 min-w-0"><div class="text-xs text-stone-800 leading-relaxed">'+esc(n.t)+'</div>'+
-        '<div class="text-[11px] text-stone-500 mt-1 flex items-center gap-1 flex-wrap"><span class="font-semibold">'+esc(n.o.name)+'</span><span class="text-stone-300">·</span><span dir="ltr" style="display:inline-block">'+esc(info)+' ('+esc(n.u.code)+')</span></div></div>'+
-      '<span class="shrink-0 text-[10px] border rounded-full px-1.5 py-0.5 '+meta.chip+'">'+meta.t+'</span></div></button>';
-  }).join("");
+  const L=contractNoteList(), f=["todo","info","ok"].indexOf(state.noteFilter)>=0?state.noteFilter:"todo", list=noteTab(L,f);
+  const cards=list.map(n=>{ const u=n.u, rows=f==="info"?n.info.map(t=>({t})):n.act;
+    return '<div class="rounded-2xl border border-stone-200 bg-white overflow-hidden"><button data-act="openUnit" data-code="'+esc(u.code)+'" data-from="notes" class="w-full text-right p-3"><div class="flex items-center justify-between gap-2"><span class="text-[13.5px] font-bold truncate">'+esc(n.o.name)+'</span><span class="shrink-0 text-[11px] text-stone-500">عقد حتى '+(u.contractEnd?dB(u.contractEnd):"—")+'</span></div>'+
+      '<div class="text-[12px] text-stone-600 mt-0.5"><b><bdi dir="ltr">'+esc(u.code)+'</bdi></b> · <bdi dir="ltr">'+esc(unitTitle(u))+'</bdi></div>'+
+      '<div class="mt-2 space-y-1">'+rows.map(r=>'<div class="flex items-start gap-2 text-[12.5px] leading-relaxed '+(r.lv==="red"?"text-red-700":"text-stone-800")+'"><span class="w-1.5 h-1.5 rounded-full mt-2 shrink-0 '+(r.lv==="red"?"bg-red-500":r.lv==="amber"?"bg-orange-400":"bg-stone-300")+'"></span><span>'+esc(r.t)+'</span></div>').join("")+'</div></button>'+
+      (f==="info"?"":'<div class="border-t border-stone-100 px-3 py-2 flex justify-end"><button data-act="noteOk" data-code="'+esc(u.code)+'" class="rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold '+(f==="ok"?'border-stone-200 text-stone-600':'border-emerald-200 bg-emerald-50 text-emerald-700')+'">'+(f==="ok"?"رجّعها للمراجعة":"✓ راجعتها")+'</button></div>')+'</div>'; }).join("");
   return '<button data-act="back" data-to="main" class="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 mb-2">'+icon("arrowRight",16)+' رجوع للسداد</button>'+
-    '<div class="flex items-center justify-between gap-2 mb-3"><h2 class="text-lg font-bold flex items-center gap-2 min-w-0"><span class="shrink-0">'+icon("alert",18)+'</span><span class="truncate">ملاحظات ومراجعات</span></h2>'+
-      '<div class="flex gap-1.5 shrink-0"><button data-act="nExcel" class="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold">'+icon("download",13)+' Excel</button>'+
-        '<button data-act="nPdf" class="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold">'+icon("printer",13)+' PDF</button></div></div>'+
-    strip+
-    (list.length?'<div class="space-y-2">'+cards+'</div>':'<p class="text-center text-stone-400 py-12 text-sm">مفيش ملاحظات في التصنيف ده. 👌</p>');
+    '<div class="flex items-center justify-between gap-2 mb-3"><h2 class="text-lg font-bold">ملاحظات العقود</h2>'+
+      '<div class="flex gap-1.5 shrink-0"><button data-act="nExcel" class="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold">'+icon("download",13)+' Excel</button><button data-act="nPdf" class="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold">'+icon("printer",13)+' PDF</button></div></div>'+
+    '<div class="flex gap-1.5 mb-3">'+[["todo","محتاجة مراجعة"],["info","للعلم"],["ok","اتراجعت"]].map(x=>'<button data-act="noteF" data-s="'+x[0]+'" class="flex-1 rounded-lg border px-1 py-2 text-[11.5px] font-semibold '+(f===x[0]?"bg-stone-500 text-white border-stone-500":"bg-white text-stone-600 border-stone-200")+'">'+x[1]+' '+noteTab(L,x[0]).length+'</button>').join("")+'</div>'+
+    (f==="info"?'<p class="text-[11.5px] text-stone-500 mb-2.5">تغييرات إيجار طبيعية أو اتسددت خلاص. مش مطلوب فيها حاجة.</p>':"")+
+    (list.length?'<div class="space-y-2.5">'+cards+'</div>':'<p class="text-center text-stone-400 py-12 text-sm">'+(f==="todo"?"مفيش حاجة محتاجة مراجعة 👌":"مفيش عقود هنا.")+'</p>')+'<div class="h-6"></div>';
 }
+const noteRowsX=()=>noteTab(contractNoteList(),state.noteFilter||"todo"), noteTx=n=>(state.noteFilter==="info"?n.info:n.act.map(a=>a.t));
 function exportNotesExcel(){
-  const all=collectNotes(); if(!all.length){alert("مفيش ملاحظات للتصدير.");return;}
-  const head=["النوع","المالك","كود الوحدة","المشروع","الوحدة","عدد الغرف","الملاحظة"];
-  const rows=[head];
-  all.forEach(n=>rows.push([noteLevelMeta(n.lv).t,n.o.name,n.u.code,n.u.project,[n.u.bldg,n.u.apt].filter(Boolean).join(" "),n.u.beds,n.t]));
-  const ws=XLSX.utils.aoa_to_sheet(rows); const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
-  XLSX.utils.book_append_sheet(wb,ws,"الملاحظات"); XLSX.writeFile(wb,"ملاحظات ومراجعات - "+stamp()+".xlsx");
+  const all=noteRowsX(); if(!all.length){alert("مفيش ملاحظات للتصدير.");return;}
+  const rows=[["المالك","كود الوحدة","الوحدة","نهاية العقد","الملاحظات"]]; all.forEach(n=>rows.push([n.o.name,n.u.code,unitTitle(n.u),n.u.contractEnd?fmtDate(n.u.contractEnd):"",noteTx(n).join(" | ")]));
+  const ws=XLSX.utils.aoa_to_sheet(rows); ws["!cols"]=[{wch:32},{wch:12},{wch:22},{wch:13},{wch:70}]; const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
+  XLSX.utils.book_append_sheet(wb,ws,"ملاحظات العقود"); XLSX.writeFile(wb,"ملاحظات العقود - "+stamp()+".xlsx");
 }
 function printNotes(){
-  const all=collectNotes(); if(!all.length){alert("مفيش ملاحظات.");return;}
-  const cR=all.filter(n=>n.lv==="red").length, cA=all.filter(n=>n.lv==="amber").length, cI=all.length-cR-cA;
-  const body=all.map(n=>{const m=noteLevelMeta(n.lv);const info=esc([(norm(n.u.block)+norm(n.u.bldg)),n.u.apt].filter(Boolean).join(" "));
-    return "<tr><td style='white-space:nowrap'><span class='dot' style='background:"+m.hex+"'></span>"+m.t+"</td><td>"+esc(n.o.name)+"</td><td>"+info+" <span class='mono'>("+esc(n.u.code)+")</span></td><td>"+esc(n.t)+"</td></tr>";}).join("");
-  const table="<table><colgroup><col style='width:62px'><col style='width:24%'><col style='width:26%'><col></colgroup><thead><tr><th>النوع</th><th>المالك</th><th>الوحدة</th><th>الملاحظة</th></tr></thead><tbody>"+body+"</tbody></table>";
-  openPrint(reportShell("ملاحظات ومراجعات","حرجة "+cR+" · تنبيه "+cA+" · معلومة "+cI+" · إجمالي "+all.length,table));
+  const all=noteRowsX(); if(!all.length){alert("مفيش ملاحظات.");return;}
+  const body=all.map(n=>"<tr><td><b>"+esc(n.o.name)+"</b></td><td><b><bdi dir='ltr'>"+esc(n.u.code)+"</bdi></b><div style='font-size:9.5px;color:#78716c'><bdi dir='ltr'>"+esc(unitTitle(n.u))+"</bdi></div></td><td>"+(n.u.contractEnd?fmtDate(n.u.contractEnd):"—")+"</td><td>"+noteTx(n).map(esc).join("<br>")+"</td></tr>").join("");
+  openPrint(reportShell("ملاحظات العقود",all.length+" عقد","<table class='rep'><colgroup><col style='width:26%'><col style='width:19%'><col style='width:13%'><col></colgroup><thead><tr><th>المالك</th><th>الوحدة</th><th>نهاية العقد</th><th>الملاحظات</th></tr></thead><tbody>"+body+"</tbody></table>"));
 }
-
 
 function compReportRows(){
   const comps=allCompounds();
@@ -4149,7 +4162,7 @@ function renderBNav(){
     ((state.view==="main"||!state.view)&&m&&m.collect)||state.editing||state.editingOwner;
   if(hide){ nav.innerHTML=""; return; }
   const v=state.view||"main";
-  const nNotes=collectNotes().length;
+  const nNotes=notesTodo();
   const pr=paymentReviews(); const nRev=anchorReviews().length+pr.gaps.length+pr.partials.length;
   const nStuck=stuckPayments().length;
   const badge=nNotes+nRev+nStuck;
@@ -4347,6 +4360,7 @@ function handleClick(e){
   else if(act==="repSort"){ state.repSort=(state.repSort==="desc")?"asc":"desc"; render(); }
   else if(act==="cExcel"){ try{exportCompReportExcel();}catch(e){alert("تعذّر التصدير: "+e.message);} }
   else if(act==="cPdf"){ try{printCompReport();}catch(e){alert("تعذّرت الطباعة: "+e.message);} }
+  else if(act==="noteOk"){ if(state.readOnly) return; const f=findUnit(t.dataset.code); if(!f) return; const n=contractNotes(f.u); if(n.ok) delete f.u.noteOk; else f.u.noteOk=n.sig; markChange(1); save(); render(); }
   else if(act==="noteF"){ state.noteFilter=t.dataset.s; render(); }
   else if(act==="nExcel"){ try{exportNotesExcel();}catch(e){alert("تعذّر التصدير: "+e.message);} }
   else if(act==="nPdf"){ try{printNotes();}catch(e){alert("تعذّرت الطباعة: "+e.message);} }
