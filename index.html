@@ -998,7 +998,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-26 16:35";
+const BUILD="2026-12-26 16:55";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -2651,6 +2651,9 @@ function viewUnit(){
   // summary
   const sug=c.suggest;
   const dueDateStr = c.nextDueDate? fmtDate(c.nextDueDate):"—";
+  // اختصار السداد من جوه صفحة الوحدة — نفس نافذة السداد بدورية الوحدة
+  const payN=Math.max(1,(sug&&sug.months)||u.payEvery||1), payA=Math.round(dueAmount(u,payN));
+  const payB=cls=>payA>0?'<button data-act="quickPay" data-code="'+esc(u.code)+'" data-months="'+payN+'" data-amt="'+payA+'" class="inline-flex items-center justify-center gap-1.5 rounded-xl font-bold '+cls+'">'+icon("banknote",15)+' سداد</button>':"";
   const summary='<div class="rounded-3xl border border-stone-200 bg-white p-4">'+
     '<div class="flex items-start justify-between gap-2"><div><div class="font-mono text-xs text-stone-400">'+esc(u.code)+'</div>'+
       '<h2 class="text-lg font-bold leading-tight mt-0.5">'+esc(u.name)+'</h2>'+
@@ -2666,9 +2669,9 @@ function viewUnit(){
     (sug?'<div class="mt-3 rounded-2xl bg-stone-600 text-white p-3.5">'+
       '<div class="flex items-center justify-between"><span class="text-xs text-stone-300">السداد القادم (مقترح: '+sug.months+' شهر)</span>'+
         '<span class="text-[11px] text-stone-300">'+dueDateStr+'</span></div>'+
-      '<div class="text-2xl font-bold tnum mt-1">'+fmt(sug.amount)+' <span class="text-xs font-normal text-stone-400">ج.م</span></div>'+
+      '<div class="flex items-center justify-between gap-2 mt-1"><div class="text-2xl font-bold tnum">'+fmt(sug.amount)+' <span class="text-xs font-normal text-stone-400">ج.م</span></div>'+payB("bg-white text-stone-800 px-5 py-2.5 text-sm")+'</div>'+
       (sug.hasInc?'<div class="text-[11px] text-orange-300 mt-1">⚠ القيم مش متساوية على الشهور — فيها زيادة (شوف الجدول).</div>':"")+
-    '</div>':"")+
+    '</div>':(payA>0?'<div class="mt-3">'+payB("w-full bg-stone-600 text-white py-3 text-sm")+'</div>':""))+
   '</div>';
   // alerts
   const alerts=c.alerts.length? '<div class="mt-3 space-y-2">'+c.alerts.map(a=>{
@@ -3178,14 +3181,14 @@ function ctClick(act,t){
     case "ctEvery": r.every=+t.dataset.v; render(); return true;
     case "rnEx": r.exOn=!r.exOn; if(!r.exOn){ r.exAmt=""; r.exNote=""; } render(); return true;
     case "rnSave": { const g=findUnit(r.code); if(!g) return true; if(r.exOn&&!(moneyIn(r.exAmt)>0)){ window.alert("اكتب المبلغ المنفصل أو الغيه."); return true; } const p=applyRenew(g.u,r); if(p.err){ window.alert(p.err); return true; }
-      const b=r.back; state.renew=null; if(b) state.view=b; ctDone(1,"اتجدد عقد "+unitTitle(g.u)+" حتى "+fmtDate(p.E)+" ✓ التراجع من صفحة الوحدة."); return true; }
+      const b=r.back; state.renew=null; if(b) state.view=b; { const msg="اتجدد عقد "+unitTitle(g.u)+" حتى "+fmtDate(p.E)+" ✓ التراجع من صفحة الوحدة."; state.flashPay={code:g.u.code,msg}; ctDone(1,msg); } return true; }
     case "rnUndo": if(!f||!window.confirm("ترجّع الوحدة زي ما كانت قبل التجديد؟")) return true; if(undoRenew(f.u)) ctDone(1,"رجعت الوحدة زي ما كانت قبل التجديد ✓"); return true;
     case "nuOpen": openNewUnit(t.dataset.key); state.newUnit.back=state.view||"main"; state.renew=null; state.moreOpen=false; state.pane=null; window.scrollTo(0,0); render(); return true;
     case "nuWho": r.who=t.dataset.v; r.err=""; render(); return true;
     case "nuPick": r.key=t.dataset.key; render(); return true;
     case "nuUnpick": r.key=""; render(); return true;
     case "nuPay": r.pay=t.dataset.v; render(); return true;
-    case "nuSave": { const x=saveNewUnit(r); if(typeof x==="string"){ r.err=x; render(); return true; } state.newUnit=null; state.owner=x.o; state.unit=x.u; state.view="unit"; state.unitBack="main"; ctDone(1,"اتضافت الوحدة "+unitTitle(x.u)+" ✓"); return true; }
+    case "nuSave": { const x=saveNewUnit(r); if(typeof x==="string"){ r.err=x; render(); return true; } state.newUnit=null; state.owner=x.o; state.unit=x.u; state.view="unit"; state.unitBack="main"; { const msg="اتضافت الوحدة "+unitTitle(x.u)+" ✓"; state.flashPay={code:x.u.code,msg}; ctDone(1,msg); } return true; }
     case "nuDel": { if(!f||!f.u.isNew||(f.u.payments||[]).length||!window.confirm("تحذف الوحدة دي؟")) return true; f.o.units=f.o.units.filter(z=>z!==f.u); if(!f.o.units.length) state.owners=state.owners.filter(z=>z!==f.o); state.unit=null; state.owner=null; state.pane=null; state.view="main"; ctDone(1,"اتحذفت الوحدة ✓"); return true; }
     case "ctNoteEdit": state.ctNote={code:t.dataset.code,i:+t.dataset.i}; render(); { const e=document.getElementById("ctn"); if(e) e.focus(); } return true;
     case "ctNoteX": state.ctNote=null; render(); return true;
@@ -4050,7 +4053,7 @@ function render(){
     html='<div class="mb-3 flex items-start gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5">'+icon("alert",16,"mt-0.5 shrink-0")+'<span class="flex-1">'+esc(state.err)+'</span><button data-act="dismissErr" class="text-red-400">'+icon("x",14)+'</button></div>'+html;
   }
   if(state.flash){
-    html='<div class="mb-3 flex items-start gap-2 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">'+icon("check",16,"mt-0.5 shrink-0")+'<span class="flex-1">'+esc(state.flash)+'</span><button data-act="dismissFlash" class="text-emerald-500">'+icon("x",14)+'</button></div>'+html;
+    html='<div class="mb-3 flex items-start gap-2 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">'+icon("check",16,"mt-0.5 shrink-0")+'<span class="flex-1">'+esc(state.flash)+(state.view!=="unit"&&state.flashPay&&state.flashPay.msg===state.flash&&findUnit(state.flashPay.code)?'<button data-act="quickPay" data-fl="1" data-code="'+esc(state.flashPay.code)+'" data-months="'+Math.max(1,findUnit(state.flashPay.code).u.payEvery||1)+'" class="mt-2 flex items-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 py-2 text-[12.5px] font-bold">'+icon("banknote",14)+' تسجيل السداد</button>':"")+'</span><button data-act="dismissFlash" class="text-emerald-500">'+icon("x",14)+'</button></div>'+html;
   }
   const nb=needBackup();
   if(nb){
@@ -4509,6 +4512,7 @@ function handleClick(e){
     computeAll(); markChange(filled); save();
     state.flash="اتكتب الإيجار في "+filled+" شهر — الفجوات اتصلّحت ✓"; render(); }
   else if(act==="quickPay"){ syncMainFromDOM();
+    if(t.dataset.fl) state.flash="";
     const code=t.dataset.code; const f=findUnit(code); if(!f)return;
     const m2=ensureMain();
     const months=parseInt(t.dataset.months,10)||ownerMonthsFor(f.o)||1;
