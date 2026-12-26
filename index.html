@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-24 17:35";
+const BUILD="2026-12-26 14:20";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1041,8 +1041,8 @@ function sbTryPush(isRetry){
     state.sbBusy=false;
     if(r&&r.ok){ pendClear(); _sbRetryDelay=5000; if(_sbRetry){clearTimeout(_sbRetry);_sbRetry=null;} }
     else if(r&&r.silent){ /* مش مسجّل دخول */ }
-    else { pendFail((r&&r.msg)||"تعذّر الرفع"); if(r&&r.auth){ state.sbMsg=r.msg; state.sbOk=false; } scheduleRetry(); }
-    renderSyncBar();
+    else { pendFail((r&&r.msg)||"تعذّر الرفع"); if(r&&r.auth){ state.sbMsg=r.msg; state.sbOk=false; } if(!(r&&(r.auth||(r.conflict&&state.merge)))) scheduleRetry(); }
+    if(state.merge) render(); renderSyncBar();
   }).catch(function(){ state.sbBusy=false; pendFail("تعذّر الاتصال"); scheduleRetry(); renderSyncBar(); });
 }
 function scheduleRetry(){
@@ -3836,6 +3836,7 @@ function printCompReport(){
 function screenTitle(){
   if(!SB.signedIn && !state.localOnly) return "تسجيل الدخول";
   if(!state.owners.length) return "ابدأ برفع الملف";
+  if(state.merge) return "تعديلات من جهازين";
   if(state.pending) return "استيراد بيانات";
   if(state.clearAsk) return "مسح البيانات";
   if(state.renew) return "تجديد العقد";
@@ -3863,7 +3864,8 @@ function render(){
   let html;
   // بوابة الدخول: أول شاشة تظهر طالما مش مسجّل دخول ومختارش يشتغل محليًا
   if(!SB.signedIn && !state.localOnly){ html=viewLoginGate(); paint(html); return; }
-  if(state.pending){ html=viewPending(); }
+  if(state.merge){ html=viewMerge(); }
+  else if(state.pending){ html=viewPending(); }
   else if(state.clearAsk){ html=viewClear(); }
   else if(!state.owners.length){ html=viewUpload(); }
   else if(state.renew){ html=viewRenew(); }
@@ -3975,7 +3977,7 @@ window.addEventListener("resize",function(){ try{fitShrink();}catch(e){} });
 function renderBNav(){
   const nav=document.getElementById("bnav"); if(!nav) return;
   const m=state.report;
-  const hide=(!SB.signedIn&&!state.localOnly)||state.pending||state.clearAsk||!state.owners.length||state.quickPay||state.pdfAsk||state.payEdit||state.renew||state.newUnit||
+  const hide=(!SB.signedIn&&!state.localOnly)||state.merge||state.pending||state.clearAsk||!state.owners.length||state.quickPay||state.pdfAsk||state.payEdit||state.renew||state.newUnit||
     ((state.view==="main"||!state.view)&&m&&m.collect)||state.editing||state.editingOwner;
   if(hide){ nav.innerHTML=""; return; }
   const v=state.view||"main";
@@ -4060,7 +4062,8 @@ function renderSyncBar(){
         '<span class="inline-flex items-center gap-1 text-red-800 font-bold shrink-0">'+icon("alert",13)+' '+pend+' تعديل لسه محلي</span>'+
         '<span class="text-[10px] text-red-600 truncate">'+esc(p.lastErr||"في انتظار الرفع…")+'</span>'+
         '<div class="flex-1"></div>'+
-        '<button data-act="sbRetry" class="shrink-0 rounded-lg bg-red-600 text-white px-2 py-0.5 text-[10px] font-bold">إعادة المحاولة</button></div>';
+        (/سجّل دخول/.test(p.lastErr||"")?'<button data-act="sbRelogin" class="shrink-0 rounded-lg bg-red-600 text-white px-3 py-1 text-[11px] font-bold">دخول</button></div>':
+        '<button data-act="sbRetry" class="shrink-0 rounded-lg bg-red-600 text-white px-2 py-0.5 text-[10px] font-bold">'+(/جهاز تاني/.test(p.lastErr||"")?"مراجعة":"إعادة المحاولة")+'</button></div>');
       return;
     }
     const txt=busy?"بيحفظ…":(SB.lastMsg||("متصل · "+SB.email));
@@ -4282,6 +4285,10 @@ function handleClick(e){
     render(); }
   else if(act==="delPay"){ const f=findUnit(t.dataset.code); if(f){ removePayment(f.u, t.dataset.id); computeAll(); markChange(1); save(); render(); } }
   if(act==="sbRetry"){ _sbRetryDelay=5000; sbTryPush(true); }
+  else if(act==="sbRelogin"){ SB.signOut(); state.localOnly=false; state.sbMsg="ادخل تاني، وتعديلاتك المحفوظة على الجهاز هتترفع لوحدها."; state.sbOk=true; window.scrollTo(0,0); render(); renderSyncBar(); }
+  else if(act==="mgPick"){ const r=state.merge&&state.merge.ask[+t.dataset.i]; if(r){ r.pick=t.dataset.v; render(); } }
+  else if(act==="mgLater"){ state.merge=null; render(); }
+  else if(act==="mgSave"){ const p=state.merge; if(!p) return; state.merge=null; mergeApply(p); pendBump(); state.flash="اتدمجت التعديلات ✓"; window.scrollTo(0,0); render(); sbTryPush(false); }
   else if(act==="openReadOnly"){ state.localOnly=true; state.readOnly=true; state.sbMsg=""; window.scrollTo(0,0); render(); }
   else if(act==="sbLogin"){ const G=id=>document.getElementById(id), gv=id=>{const e=G(id);return e?String(e.value||"").trim():"";};
     const mail=gv("sb-email"), pass=gv("sb-pass");
@@ -4290,11 +4297,12 @@ function handleClick(e){
     SB.signIn(mail,pass).then(function(r){ state.sbOk=r.ok; state.sbMsg=r.msg; if(!r.ok){ if(/الإنترنت/.test(r.msg||""))state.sbOffline=true; render(); return; }
       state.localOnly=false; state.readOnly=false; state.sbOffline=false; SB.boot().then(function(bt){ state.sbMsg=(bt&&bt.msg)||r.msg; state.sbOk=!!(bt&&bt.ok); render(); }); }); }
   else if(act==="sbLogout"){ if(window.confirm("تسجيل الخروج؟ البيانات المحلية هتفضل زي ما هي.")){ SB.signOut(); state.localOnly=false; state.sbMsg="اتسجّل الخروج."; state.sbOk=true; state.view="main"; render(); } }
-  else if(act==="sbPull"){ state.sbMsg="بيحمّل…"; state.sbOk=true; render();
+  else if(act==="sbPull"){ if(pendCount()>0&&!window.confirm("فيه تعديلات على الجهاز ده لسه ما اترفعتش، وهتتمسح لو حمّلت من السحابة. تكمل؟")) return; state.sbMsg="بيحمّل…"; state.sbOk=true; render();
     SB.pull().then(function(r){ if(r.ok&&r.obj){ SB.applySnapshot(r.obj); state.sbMsg="اتحمّلت البيانات ✓"; state.sbOk=true; }
       else { state.sbMsg=r.msg||"مفيش بيانات."; state.sbOk=!!r.ok; } render(); }); }
   else if(act==="sbPush"){ state.sbMsg="بيحفظ…"; state.sbOk=true; state.sbBusy=true; render();
     SB.push().then(function(r){ state.sbBusy=false;
+      if(r&&r.conflict&&!pendCount()) pendBump();
       if(r&&r.ok){ pendClear(); if(_sbRetry){clearTimeout(_sbRetry);_sbRetry=null;} _sbRetryDelay=5000; }
       else if(r&&!r.silent){ pendFail((r&&r.msg)||"تعذّر الرفع"); }
       state.sbMsg=r.msg||(r.ok?"اتحفظ ✓":"تعذّر الحفظ"); state.sbOk=!!r.ok; render(); }); }
@@ -4736,6 +4744,55 @@ const GH = (function(){
 /* ============================ Supabase cloud (auth + data) ============================ */
 /* تسجيل دخول بالإيميل + تخزين بيانات الأداة في جدول app_data.
    الحماية عبر RLS: كل مستخدم يشوف بياناته بس. الحفظ تلقائي بعد كل تعديل. */
+// ===== دمج تعديلات أكتر من جهاز: قبل أي رفع بنقارن السحابة بآخر نسخة الجهاز ده اتعامل معاها =====
+const BASE_KEY="sbbase:"+APP_ID;   // برّه مفاتيح الأداة عشان ما تترفعش مع البيانات
+function stableStr(v){ if(v===null||typeof v!=="object") return JSON.stringify(v===undefined?null:v);
+  if(Array.isArray(v)) return "["+v.map(stableStr).join(",")+"]";
+  return "{"+Object.keys(v).filter(k=>k[0]!=="_"&&v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stableStr(v[k])).join(",")+"}"; }
+function hash53(s0){ let a=0xdeadbeef,b=0x41c6ce57; for(let i=0;i<s0.length;i++){ const c=s0.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677); }
+  a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909); b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909); return (4294967296*(2097151&b)+(a>>>0)).toString(36); }
+const ownFields=o=>{ const x={}; Object.keys(o).forEach(k=>{ if(k!=="units"&&k[0]!=="_") x[k]=o[k]; }); return x; };
+function syncIndex(owners){ const u={},o={}; (owners||[]).forEach(w=>{ o[w.key]={o:w,h:hash53(stableStr(ownFields(w)))}; (w.units||[]).forEach(x=>{ u[x.code]={o:w,u:x,h:hash53(w.key+"|"+stableStr(x))}; }); }); return {u,o}; }
+function baseGet(){ try{ return JSON.parse(localStorage.getItem(BASE_KEY)||"null"); }catch(e){ return null; } }
+function baseSet(owners,at){ if(!at) return; const ix=syncIndex(owners), b={at,u:{},o:{}}; Object.keys(ix.u).forEach(k=>b.u[k]=ix.u[k].h); Object.keys(ix.o).forEach(k=>b.o[k]=ix.o[k].h);
+  try{ localStorage.setItem(BASE_KEY,JSON.stringify(b)); }catch(e){ try{ localStorage.removeItem(BASE_KEY); }catch(e2){} } }
+const payloadOwners=p=>{ try{ return JSON.parse(p.data[APP_ID+":data"]).owners||[]; }catch(e){ return null; } };
+// آخر حركة على الوحدة (رقم الدفعة والعقد جواهم وقت التسجيل) — لاقتراح الأحدث بس
+function unitTouch(u){ let t=0; const f=s0=>{ const n=parseInt(String(s0||"").replace(/^\D+/,"").slice(0,13),10); if(n>1.5e12&&n<4e12) t=Math.max(t,n); };
+  (u.payments||[]).forEach(p=>f(p.id)); (u.contracts||[]).forEach(c=>f(c.at)); (u.extras||[]).forEach(x=>f(x.id)); (u.badCheques||[]).forEach(x=>f(x.at)); return t; }
+function mergePlan(locOwners,cloudOwners,base,at){
+  const L=syncIndex(locOwners), C=syncIndex(cloudOwners), auto=[], ask=[];
+  const run=(kind,l,c,b)=>{ new Set(Object.keys(l).concat(Object.keys(c))).forEach(k=>{ const x=l[k],y=c[k]; if(x&&y&&x.h===y.h) return;
+      if(kind==="o"&&(!x||!y)) return;                       // مالك جديد أو اتشال: بيمشي مع وحداته
+      const row={kind,k,l:x||null,c:y||null};
+      if(b){ const lc=(x?x.h:"")!==(b[k]||""), cc=(y?y.h:"")!==(b[k]||""); if(!cc){ return; } if(!lc){ row.pick="c"; auto.push(row); return; } }
+      const tl=x&&kind==="u"?unitTouch(x.u):0, tc=y&&kind==="u"?unitTouch(y.u):0; row.pick=!x?"c":!y?"l":(tc>tl?"c":"l"); ask.push(row); }); };
+  run("o",L.o,C.o,base&&base.o); run("u",L.u,C.u,base&&base.u);
+  return {at,cloud:cloudOwners,auto,ask};
+}
+function mergeApply(plan){
+  const cp=x=>JSON.parse(JSON.stringify(x));
+  plan.auto.concat(plan.ask).filter(r=>r.pick==="c").forEach(r=>{
+    if(r.kind==="o"){ const o=state.owners.find(z=>z.key===r.k); if(o){ Object.keys(ownFields(o)).forEach(k=>delete o[k]); Object.assign(o,cp(ownFields(r.c.o))); } return; }
+    const f=findUnit(r.k); let pos=-1;
+    if(f){ pos=f.o.units.indexOf(f.u); f.o.units.splice(pos,1); }
+    if(r.c){ let o=state.owners.find(z=>z.key===r.c.o.key); if(!o){ o=Object.assign(cp(ownFields(r.c.o)),{units:[]}); state.owners.push(o); }
+      if(f&&f.o===o) o.units.splice(pos,0,cp(r.c.u)); else o.units.push(cp(r.c.u)); }
+    if(f&&!f.o.units.length&&(!r.c||r.c.o.key!==f.o.key)) state.owners=state.owners.filter(z=>z!==f.o); });
+  baseSet(plan.cloud,plan.at);
+  if(state.owner) state.owner=state.owners.find(o=>o.key===state.owner.key)||null;
+  if(state.unit){ const f=findUnit(state.unit.code); state.unit=f?f.u:null; if(f&&state.owner) state.owner=f.o; }
+  if((state.view==="unit"&&!state.unit)||(state.view==="owner"&&!state.owner)) state.view="main";
+  state.banks=null; state._bankNames=null; computeAll(); _applying=true; try{ save(); } finally { _applying=false; }
+}
+const formOpen=()=>!!(state.renew||state.newUnit||state.editing||state.editingOwner||state.quickPay||state.payEdit||state.gapFill);
+function viewMerge(){ const p=state.merge;
+  const side=(r,s0)=>{ const x=r[s0]; if(!x) return "مش موجودة"; if(r.kind==="o") return [norm(x.o.benName),norm(x.o.bank),norm(x.o.benAcc)].filter(Boolean).map(esc).join(" · ")||"—";
+    const u=x.u, lp=(u.payments||[]).slice(-1)[0]; return 'مسدد حتى '+(u.settled?dB(u.settled):"—")+'<br>نهاية العقد '+(u.contractEnd?dB(u.contractEnd):"—")+(lp?'<br>آخر دفعة '+fmt(lp.amount)+' يوم '+dB(lp.date):''); };
+  const rows=p.ask.map((r,i)=>{ const x=(r.l||r.c), btn=(v,t)=>'<button data-act="mgPick" data-i="'+i+'" data-v="'+v+'" class="flex-1 text-right rounded-xl border p-2.5 '+(r.pick===v?"border-emerald-500 bg-emerald-50":"border-stone-200 bg-white")+'"><div class="text-[12px] font-bold '+(r.pick===v?"text-emerald-700":"text-stone-600")+'">'+(r.pick===v?"✓ ":"")+t+'</div><div class="text-[11px] text-stone-600 leading-relaxed mt-0.5">'+side(r,v)+'</div></button>';
+    return '<div class="rounded-2xl border border-stone-200 bg-white p-3 mb-2.5"><div class="text-[13px] font-bold">'+esc(x.o.name)+'</div><div class="text-[11px] text-stone-500 mb-2">'+(r.kind==="o"?"بيانات المالك":'وحدة <bdi dir="ltr">'+esc(r.k)+'</bdi>')+'</div><div class="flex gap-2">'+btn("l","الجهاز ده")+btn("c","السحابة")+'</div></div>'; }).join("");
+  return '<h2 class="text-lg font-bold">تعديلات من جهازين</h2><p class="text-[12px] text-stone-600 mt-1 mb-3">فيه تعديل اتسجّل من جهاز تاني. اخترنا الأحدث لكل وحدة، راجع واحفظ. باقي البيانات زي ما هي.</p>'+rows+
+    '<button data-act="mgSave" class="w-full rounded-2xl bg-emerald-600 text-white py-3 text-sm font-bold">حفظ الاختيارات</button><button data-act="mgLater" class="w-full mt-2 rounded-2xl border border-stone-300 bg-white py-2.5 text-[13px] font-semibold text-stone-600">بعدين</button>'; }
 const SB = (function(){
   const URL_BASE = "https://vojsynfzeyxixxbhkvwi.supabase.co";
   const PUB_KEY  = "sb_publishable_-JzKfLoXKprYsKMtxna65Q_SMy-7CCI";
@@ -4763,12 +4820,14 @@ const SB = (function(){
       return {ok:true,msg:"اتسجّل الدخول ✓"};
     }catch(e){ return {ok:false,msg:"تعذّر الاتصال بالإنترنت."}; } }
 
-  async function refresh(){ const x=loadSess(); if(!x||!x.refresh_token) return false;
+  let netFail=false;
+  async function refresh(){ netFail=false; try{ const y=JSON.parse(localStorage.getItem(SESS_KEY)||"null"); if(y&&y.refresh_token&&sess&&y.refresh_token!==sess.refresh_token&&(y.expires_at||0)>(sess.expires_at||0)){ sess=y; if(Date.now()<y.expires_at-60000) return true; } }catch(e){}
+    const x=loadSess(); if(!x||!x.refresh_token) return false;
     try{ const r=await fetch(URL_BASE+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:hdr(false),body:JSON.stringify({refresh_token:x.refresh_token})});
-      if(!r.ok){ return false; } const j=await r.json();
+      if(!r.ok){ netFail=r.status>=500||r.status===429; return false; } const j=await r.json();
       saveSess({access_token:j.access_token, refresh_token:j.refresh_token, expires_at:Date.now()+((j.expires_in||3600)*1000), user:j.user||x.user});
       return true;
-    }catch(e){ return false; } }
+    }catch(e){ netFail=true; return false; } }
 
   async function ensureFresh(){ const x=loadSess(); if(!x)return false;
     if(x.expires_at && Date.now() > (x.expires_at-60000)) return await refresh();
@@ -4787,11 +4846,12 @@ const SB = (function(){
       Object.keys(obj.data).forEach(k=>{ if(k.indexOf(APP_ID+":")===0 && k!==SESS_KEY) localStorage.setItem(k, obj.data[k]); });
       load(); computeAll();
     } finally { _applying=false; }
+    if(savedAtRemote) baseSet(payloadOwners(obj)||[],savedAtRemote);
     pendClear();          // اللي نزل من السحابة هو الأحدث — مفيش معلّق
     return true; }
 
   async function pull(){ if(!signedIn()) return {ok:false,silent:true};
-    if(!(await ensureFresh())) return {ok:false,msg:"انتهت الجلسة — سجّل دخول تاني.",auth:true};
+    if(!(await ensureFresh())) return netFail?{ok:false,msg:"تعذّر الاتصال بالإنترنت."}:{ok:false,msg:"انتهت الجلسة — سجّل دخول تاني.",auth:true};
     try{ const r=await fetch(URL_BASE+"/rest/v1/"+TABLE+"?app_id=eq."+encodeURIComponent(APP_ID)+"&select=payload,saved_at",{headers:hdr(true)});
       if(r.status===401){ return {ok:false,msg:"انتهت الجلسة — سجّل دخول تاني.",auth:true}; }
       if(!r.ok) return {ok:false,msg:"تعذّرت القراءة ("+r.status+")."};
@@ -4804,9 +4864,21 @@ const SB = (function(){
 
   async function push(){ if(!signedIn()) return {ok:false,silent:true};
     if(busy) return {ok:false,silent:true};
-    if(!(await ensureFresh())) return {ok:false,msg:"انتهت الجلسة — سجّل دخول تاني.",auth:true};
+    if(!(await ensureFresh())) return netFail?{ok:false,msg:"تعذّر الاتصال بالإنترنت."}:{ok:false,msg:"انتهت الجلسة — سجّل دخول تاني.",auth:true};
     busy=true;
     try{ const x=loadSess();
+      // حد تاني عدّل على السحابة من بعد آخر مزامنة؟ ادمج الأول
+      const hr=await fetch(URL_BASE+"/rest/v1/"+TABLE+"?app_id=eq."+encodeURIComponent(APP_ID)+"&select=saved_at",{headers:hdr(true)});
+      if(hr.status===401){ lastMsg="انتهت الجلسة — سجّل دخول تاني."; return {ok:false,msg:lastMsg,auth:true}; }
+      if(!hr.ok){ lastMsg="تعذّرت القراءة ("+hr.status+")."; return {ok:false,msg:lastMsg}; }
+      const hd=await hr.json(), base=baseGet();
+      if(hd&&hd.length&&(!base||base.at!==hd[0].saved_at)){
+        const p=await pull(); if(!p.ok) return p;
+        const co=p.obj&&payloadOwners(p.obj); if(!co) return {ok:false,msg:"تعذّرت قراءة نسخة السحابة."};
+        const plan=mergePlan(state.owners,co,base,p.savedAt);
+        if(plan.ask.length){ if(!formOpen()) state.merge=plan; lastMsg="فيه تعديل من جهاز تاني — راجعه."; return {ok:false,conflict:true,msg:lastMsg}; }
+        if(plan.auto.length&&formOpen()) return {ok:false,msg:"هيترفع أول ما تقفل الشاشة المفتوحة."};
+        mergeApply(plan); }
       const body=[{ user_id:x.user.id, app_id:APP_ID, payload:snapshot() }];
       const r=await fetch(URL_BASE+"/rest/v1/"+TABLE+"?on_conflict=user_id,app_id",{method:"POST",
         headers:Object.assign({},hdr(true),{"Prefer":"resolution=merge-duplicates,return=representation"}),
@@ -4814,7 +4886,7 @@ const SB = (function(){
       if(r.status===401){ lastMsg="انتهت الجلسة — سجّل دخول تاني."; return {ok:false,msg:lastMsg,auth:true}; }
       if(!r.ok){ const t=await r.text().catch(()=>""); lastMsg="تعذّر الحفظ ("+r.status+")."; return {ok:false,msg:lastMsg,detail:t}; }
       const j=await r.json().catch(()=>null);
-      if(j&&j[0]&&j[0].saved_at) savedAtRemote=j[0].saved_at;
+      if(j&&j[0]&&j[0].saved_at){ savedAtRemote=j[0].saved_at; baseSet(payloadOwners(body[0].payload)||[],savedAtRemote); }
       lastAt=Date.now(); lastMsg="اتحفظ على السحابة "+new Date().toLocaleTimeString("ar-EG");
       return {ok:true,msg:lastMsg};
     }catch(e){ lastMsg="تعذّر الاتصال — التعديلات محفوظة محليًا."; return {ok:false,msg:lastMsg}; }
@@ -4827,6 +4899,7 @@ const SB = (function(){
       if(typeof pendCount==="function" && pendCount()>0){
         const up=await push();
         if(up&&up.ok){ pendClear(); return {ok:true,pushed:true,msg:"اترفعت التعديلات المحلية للسحابة ✓"}; }
+        pendFail((up&&up.msg)||"تعذّر الرفع"); if(up&&(up.auth||up.conflict)) return {ok:false,keptLocal:true,auth:up.auth,conflict:up.conflict,msg:up.msg};
         // الرفع فشل: نسيب البيانات المحلية زي ما هي ولا ننزّل فوقها
         return {ok:false,keptLocal:true,msg:"فيه تعديلات محلية لسه ما اترفعتش — اشتغل عليها لحد ما ترفع."};
       }
@@ -4837,7 +4910,7 @@ const SB = (function(){
     // أمان إضافي: لو المحلي فيه دفعات أكتر من السحابي، مانزّلش فوقه
     try{
       const localRaw=localStorage.getItem(APP_ID+":data");
-      if(localRaw){
+      if(localRaw && !baseGet()){
         const loc=JSON.parse(localRaw);
         const cnt=(d)=>{ let n=0; (d&&d.owners||[]).forEach(o=>(o.units||[]).forEach(u=>{ n+=(u.payments||[]).length; })); return n; };
         const cloudData=p.obj&&p.obj.data&&p.obj.data[APP_ID+":data"];
