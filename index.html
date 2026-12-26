@@ -243,25 +243,25 @@ function settledLooksShifted(u){
 function searchFallbackHTML(m,data){
   const q=lc(m.q); if(!q) return "";
   const qDigits=String(m.q||"").replace(/\D/g,""); const qPhone=egPhone(m.q);
-  const shown={}; (data||[]).forEach(g=>shown[g.o.key]=1);
+  const shown={}; (data||[]).forEach(g=>g.rows.forEach(x=>shown[x.u.code]=1));   // بالوحدة مش بالمالك: مالك ظاهر بوحدة وليه وحدة تانية برّه المدة
   const hits=[];
-  state.owners.forEach(o=>{ if(shown[o.key])return;
+  state.owners.forEach(o=>{
     const nameHit=lc(o.name).indexOf(q)!==-1 || lc(o.benName).indexOf(q)!==-1
       || (qDigits && ((qPhone.length>=5 && egPhone(o.phone).indexOf(qPhone)!==-1) || String(o.benAcc||"").indexOf(qDigits)!==-1));
-    const unitHits=o.units.filter(u=>unitVisible(u)&&!unitExcluded(u)&&(lc(u.code).indexOf(q)!==-1||lc(u.apt).indexOf(q)!==-1||lc(u.project).indexOf(q)!==-1));
+    const unitHits=o.units.filter(u=>unitVisible(u)&&(lc(u.code).indexOf(q)!==-1||lc(u.apt).indexOf(q)!==-1||lc(u.project).indexOf(q)!==-1));
     if(!nameHit && !unitHits.length) return;
-    const units=nameHit?o.units.filter(u=>unitVisible(u)&&!unitExcluded(u)):unitHits;
+    const units=(nameHit?o.units.filter(u=>unitVisible(u)):unitHits).filter(u=>!shown[u.code]);
     units.forEach(u=>{
       const anyReal=Object.keys(u.grid).some(k=>u.grid[k].due>0);
       const dp=unitDuePayments(u);
-      const why = !anyReal ? "مفيش إيجار مسجّل" : (dp.length? "الاستحقاق خارج المدة المعروضة" : "مسدد لآخر الجدول");
+      const why = unitExcluded(u) ? "مستبعدة من السداد" : !anyReal ? "مفيش إيجار مسجّل" : (dp.length? "الاستحقاق خارج المدة المعروضة" : "مسدد لآخر الجدول");
       hits.push({o,u,why,nextD:dp.length?dp[0].dueDate:null});
     });
   });
   if(!hits.length) return "";
   return '<div class="rounded-2xl border border-stone-300 bg-stone-50 p-3 mb-2.5">'+
     '<div class="text-[11px] font-bold text-stone-700 mb-1.5">'+icon("search",12)+' مطابق للبحث بس من غير استحقاق في المدة دي ('+hits.length+')</div>'+
-    '<div class="space-y-1">'+hits.slice(0,10).map(h=>
+    '<div class="space-y-1">'+hits.slice(0,40).map(h=>
       '<button data-act="openUnit" data-code="'+esc(h.u.code)+'" data-from="main" class="w-full text-right rounded-lg bg-white border border-stone-200 px-2 py-1.5">'+
         '<div class="flex items-center justify-between gap-2">'+
           '<span class="text-[11px] font-semibold text-stone-700 truncate">'+esc(h.o.name)+'</span>'+
@@ -271,7 +271,7 @@ function searchFallbackHTML(m,data){
           '<span class="text-[10px] text-stone-500 truncate">'+esc([h.u.project,(norm(h.u.block)+norm(h.u.bldg)),h.u.apt].filter(Boolean).join(" "))+'</span>'+
           '<span class="text-[10px] shrink-0 '+(h.why==="مفيش إيجار مسجّل"?"text-orange-700 font-semibold":"text-stone-400")+'">'+esc(h.why)+(h.nextD?(" · "+fmtDate(h.nextD)):"")+'</span>'+
         '</div></button>').join("")+'</div>'+
-    (hits.length>10?'<div class="text-[10px] text-stone-400 mt-1">و'+(hits.length-10)+' كمان…</div>':'')+
+    (hits.length>40?'<div class="text-[10px] text-stone-400 mt-1">و'+(hits.length-40)+' كمان…</div>':'')+
   '</div>';
 }
 function blindBannerHTML(){
@@ -988,7 +988,7 @@ function removePayment(u,id){
 const state={owners:[],meta:null,view:"main",owner:null,unit:null,query:"",compounds:null,err:"",copied:null,pending:null,clearAsk:false,bulk:null,flash:"",report:null,tagModes:{},tagFilter:null,editing:false,draft:null,keepEdits:true,repCompound:null,repMonthIdx:null,repSort:"desc",repBeds:null,backup:{lastAt:null,changes:0},bkSnooze:false};
 
 // رقم الإصدار: بيتغيّر مع كل تحديث — ظاهر فوق في الهيدر عشان تتأكد إن النسخة الجديدة اشتغلت
-const BUILD="2026-12-26 14:30";
+const BUILD="2026-12-26 14:50";
 const AUTO_KEY=APP_ID+":auto", BACKUP_DAYS=7, BACKUP_CHANGES=20;
 function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const p=JSON.parse(raw);
   state.owners=p.owners||[];state.meta=p.meta||null;state.tagModes=p.tagModes||{};state.backup=p.backup||{lastAt:null,changes:0};
@@ -1562,8 +1562,10 @@ function viewMain(){
   const range2=range+viewRow+moreBtn+morePanel;
   const collectM=m.collect?'<div class="lg:hidden flex items-center justify-between gap-2 mb-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5"><span class="text-[12px] font-bold text-emerald-800 inline-flex items-center gap-1.5">'+icon("banknote",14)+' وضع السداد</span><button data-act="toggleCollect" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-3 py-1 text-[11px] font-bold">'+icon("x",12)+'<span>إنهاء</span></button></div>':'';
   const toolbarS=toolbar.slice(0,-6)+collectM+search+'</div>';
-  if(!data.length) return toolbarS+filt+range2+head+alertsStripHTML()+searchFallbackHTML(m,data)+
+  if(!data.length){ const pOn=!!(state.pane&&isDesk()&&!m.collect&&paneValid(data)), bodyH=searchFallbackHTML(m,data)+
     '<p class="text-center text-stone-400 py-12 text-sm">مفيش مستحقات '+(m.q?'مطابقة للبحث':'في المدة دي ضمن الفلتر')+'. 👌</p>'+metaFooter();
+    // مفيش مستحقات في المدة: اللوحة الجانبية لازم تفتح برضه للمالك أو الوحدة المختارة
+    return toolbarS+filt+range2+head+alertsStripHTML()+(pOn?'<div class="lg:flex lg:gap-4 lg:items-start"><div class="lg:w-[46%] lg:flex-none min-w-0">'+bodyH+'</div>'+paneHTML(data,m)+'</div>':bodyH); }
   // وحدات فيها شهر قسطه صفر (قيمة ناقصة) — لازم تنبيه صريح
   const gapUnits=[];
   data.forEach(g=>{ const seen={}; g.rows.forEach(x=>{ const u=x.u; if(seen[u.code])return; seen[u.code]=1;
@@ -1816,7 +1818,10 @@ function paneHTML(data,m){
       '<button data-act="paneClose" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 grid place-items-center" title="قفل">'+icon("x",15)+'</button></div></div>';
   const bank='<div class="p-3 grid grid-cols-2 gap-1.5 border-b border-stone-100">'+ownerBankFields(o)+'</div>';
   const units=allUnitsBar(o.key,"كل وحدات المالك")+(rows.length?'<div class="px-4 pt-3 text-[12px] font-bold text-stone-600">الدفعات المستحقة</div><div class="divide-y divide-stone-100">'+unitRowsHTML(rows,m,o.key)+'</div>':
-    '<div class="px-4 py-6 text-center text-[12px] text-stone-400">مفيش مستحقات للمالك ده في المدة المختارة.</div>');
+    '<div class="px-4 py-6 text-center text-[12px] text-stone-400">مفيش مستحقات للمالك ده في المدة المختارة.</div>')+
+    (function(){ const ot=o.units.filter(u=>unitVisible(u)&&us.indexOf(u)<0); if(!ot.length) return "";
+      return '<div class="px-4 pt-3 pb-1 text-[12px] font-bold text-stone-600">'+(rows.length?"باقي الوحدات":"الوحدات")+'</div><div class="divide-y divide-stone-100">'+ot.map(u=>{ const st=settledOf(u);
+        return '<button data-act="openUnit" data-code="'+esc(u.code)+'" data-from="main" class="w-full text-right px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-stone-50"><span class="min-w-0"><span class="block text-[12.5px] font-semibold truncate"><bdi dir="ltr">'+esc(unitTitle(u))+'</bdi></span><span class="block text-[11px] text-stone-500">كود <bdi dir="ltr">'+esc(u.code)+'</bdi>'+(st?' · مسدد حتى '+dB(st):"")+'</span></span><span class="text-[11px] font-semibold text-stone-600 shrink-0">فتح</span></button>'; }).join("")+'</div>'; })();
   const acts='<div class="p-3 flex gap-2 border-t border-stone-100">'+
     '<button data-act="printOwner" data-key="'+esc(o.key)+'" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 py-2 text-[12px] font-semibold text-stone-700">'+icon("printer",14)+' ورقة المالك</button>'+
     '<button data-act="openOwner" data-key="'+esc(o.key)+'" data-from="main" data-full="1" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 py-2 text-[12px] font-semibold text-stone-700">'+icon("user",14)+' صفحة المالك كاملة</button></div>';
